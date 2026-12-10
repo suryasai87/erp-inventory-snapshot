@@ -1,0 +1,171 @@
+# =============================================================================
+# Jobs (serverless, environment 5) — data track
+#
+#   ${var.app_name}-setup   init_reference → land (history) → build_snapshot (history) → verify
+#                           → metric_view ∥ lakebase_setup (install)
+#   ${var.app_name}-daily   [skip_landing?] → land (daily) → rules_sync → build_snapshot (date)
+#                           → lakebase_setup (refresh)            06:00 UTC, pause ${var.daily_pause_status}
+#
+# Every script takes --root ${workspace.file_path} (bundle root: model/ + src/). Spark tasks (env "spark") run the
+# SQL on the job's Spark session; REST tasks (env "rest": databricks-sdk ≥ 0.81 + psycopg, kept out of Spark) use
+# the SQL warehouse and Lakebase. Trigger with `databricks jobs run-now --idempotency-token … --no-wait`
+# (never `bundle run`). The daily date defaults to the run's UTC start date ({{job.start_time.iso_date}}).
+# =============================================================================
+resources:
+  jobs:
+    erpinv_setup:
+      name: ${var.app_name}-setup
+      description: "Install: schemas + reference data → 90-day ERP extracts in bronze → conform + snapshot + DQ → acceptance gate (oracle vs live) → metric view ∥ Lakebase (app schema, synced tables, grants)"
+      max_concurrent_runs: 1
+      parameters:
+        - name: history_start
+          default: ${var.history_start}
+        - name: history_end
+          default: ${var.history_end}
+      environments:
+        - environment_key: spark
+          spec:
+            environment_version: "5"
+            dependencies:
+              - pyyaml
+        - environment_key: rest
+          spec:
+            environment_version: "5"
+            dependencies:
+              - pyyaml
+              - "psycopg[binary]>=3.2,<3.3"
+              - "databricks-sdk>=0.81.0"
+      tasks:
+        - task_key: init_reference
+          environment_key: spark
+          spark_python_task:
+            python_file: ../src/setup/init_reference.py
+            parameters: [--root, "${workspace.file_path}", --catalog, "${var.catalog}",
+                         --bronze-schema, "${var.bronze_schema}", --silver-schema, "${var.silver_schema}",
+                         --gold-schema, "${var.gold_schema}", --serving-schema, "${var.serving_schema}",
+                         --lakebase-project, "${var.lakebase_project}",
+                         --history-start, "{{job.parameters.history_start}}", --history-end, "{{job.parameters.history_end}}",
+                         --setting, "setup_job_id={{job.id}}",
+                         --setting, "daily_job_id=${resources.jobs.erpinv_daily.id}",
+                         --setting, "lakebase_project=${var.lakebase_project}",
+                         --setting, "metric_view=${var.catalog}.${var.gold_schema}.mv_inventory_snapshot"]
+        - task_key: land
+          depends_on: [{task_key: init_reference}]
+          environment_key: spark
+          spark_python_task:
+            python_file: ../src/setup/land.py
+            parameters: [--root, "${workspace.file_path}", --catalog, "${var.catalog}",
+                         --bronze-schema, "${var.bronze_schema}", --gold-schema, "${var.gold_schema}",
+                         --mode, history, --start, "{{job.parameters.history_start}}", --end, "{{job.parameters.history_end}}"]
+        - task_key: build_snapshot
+          depends_on: [{task_key: land}]
+          environment_key: spark
+          spark_python_task:
+            python_file: ../src/setup/build_snapshot.py
+            parameters: [--root, "${workspace.file_path}", --catalog, "${var.catalog}",
+                         --bronze-schema, "${var.bronze_schema}", --silver-schema, "${var.silver_schema}",
+                         --gold-schema, "${var.gold_schema}",
+                         --start, "{{job.parameters.history_start}}", --end, "{{job.parameters.history_end}}",
+                         --run-id, "{{job.run_id}}"]
+        - task_key: verify
+          depends_on: [{task_key: build_snapshot}]
+          environment_key: spark
+          spark_python_task:
+            python_file: ../src/setup/verify.py
+            parameters: [--root, "${workspace.file_path}", --catalog, "${var.catalog}",
+                         --bronze-schema, "${var.bronze_schema}", --silver-schema, "${var.silver_schema}",
+                         --gold-schema, "${var.gold_schema}",
+                         --start, "{{job.parameters.history_start}}", --end, "{{job.parameters.history_end}}"]
+        - task_key: metric_view
+          depends_on: [{task_key: verify}]
+          environment_key: rest
+          spark_python_task:
+            python_file: ../src/setup/metric_view.py
+            parameters: [--root, "${workspace.file_path}", --catalog, "${var.catalog}",
+                         --gold-schema, "${var.gold_schema}", --warehouse-id, "${var.warehouse_id}",
+                         --proof-date, "{{job.parameters.history_end}}"]
+        - task_key: lakebase_setup
+          depends_on: [{task_key: verify}]
+          environment_key: rest
+          spark_python_task:
+            python_file: ../src/setup/lakebase_setup.py
+            parameters: [--root, "${workspace.file_path}", --catalog, "${var.catalog}",
+                         --gold-schema, "${var.gold_schema}", --serving-schema, "${var.serving_schema}",
+                         --app-schema, erpinv_app, --warehouse-id, "${var.warehouse_id}",
+                         --lakebase-project, "${var.lakebase_project}", --app-name, "${var.app_name}",
+                         --mode, install]
+
+    erpinv_daily:
+      name: ${var.app_name}-daily
+      description: "Daily snapshot: land the day's ERP extracts (unless skip_landing) → sync governed nettable rules Lakebase → UC → conform + snapshot + DQ for the date → refresh the Lakebase synced tables"
+      max_concurrent_runs: 1
+      schedule:
+        quartz_cron_expression: "0 0 6 * * ?"
+        timezone_id: UTC
+        pause_status: ${var.daily_pause_status}
+      parameters:
+        - name: snapshot_date        # empty = the run's UTC date
+          default: ""
+        - name: skip_landing         # "true" = re-snapshot the date with the current rules (app refresh)
+          default: "false"
+      environments:
+        - environment_key: spark
+          spec:
+            environment_version: "5"
+            dependencies:
+              - pyyaml
+        - environment_key: rest
+          spec:
+            environment_version: "5"
+            dependencies:
+              - pyyaml
+              - "psycopg[binary]>=3.2,<3.3"
+              - "databricks-sdk>=0.81.0"
+      tasks:
+        - task_key: check_landing
+          condition_task:
+            op: EQUAL_TO
+            left: "{{job.parameters.skip_landing}}"
+            right: "false"
+        - task_key: land
+          depends_on: [{task_key: check_landing, outcome: "true"}]
+          environment_key: spark
+          spark_python_task:
+            python_file: ../src/setup/land.py
+            parameters: [--root, "${workspace.file_path}", --catalog, "${var.catalog}",
+                         --bronze-schema, "${var.bronze_schema}", --gold-schema, "${var.gold_schema}",
+                         --mode, daily, --snapshot-date, "{{job.parameters.snapshot_date}}",
+                         --run-date, "{{job.start_time.iso_date}}"]
+        - task_key: rules_sync
+          # if/else join: the skip branch (check_landing outcome "false") or the landing branch (land). A task whose
+          # dependencies are all excluded is excluded too, so rules_sync joins both branches; AT_LEAST_ONE_SUCCESS
+          # runs it after a successful landing or when landing is skipped, and never after a failed landing.
+          depends_on: [{task_key: check_landing, outcome: "false"}, {task_key: land}]
+          run_if: AT_LEAST_ONE_SUCCESS
+          environment_key: rest
+          spark_python_task:
+            python_file: ../src/setup/rules_sync.py
+            parameters: [--root, "${workspace.file_path}", --catalog, "${var.catalog}",
+                         --gold-schema, "${var.gold_schema}", --app-schema, erpinv_app,
+                         --warehouse-id, "${var.warehouse_id}", --lakebase-project, "${var.lakebase_project}",
+                         --snapshot-date, "{{job.parameters.snapshot_date}}", --run-date, "{{job.start_time.iso_date}}"]
+        - task_key: build_snapshot
+          depends_on: [{task_key: rules_sync}]
+          environment_key: spark
+          spark_python_task:
+            python_file: ../src/setup/build_snapshot.py
+            parameters: [--root, "${workspace.file_path}", --catalog, "${var.catalog}",
+                         --bronze-schema, "${var.bronze_schema}", --silver-schema, "${var.silver_schema}",
+                         --gold-schema, "${var.gold_schema}",
+                         --snapshot-date, "{{job.parameters.snapshot_date}}", --run-date, "{{job.start_time.iso_date}}",
+                         --run-id, "{{job.run_id}}"]
+        - task_key: lakebase_setup
+          depends_on: [{task_key: build_snapshot}]
+          environment_key: rest
+          spark_python_task:
+            python_file: ../src/setup/lakebase_setup.py
+            parameters: [--root, "${workspace.file_path}", --catalog, "${var.catalog}",
+                         --gold-schema, "${var.gold_schema}", --serving-schema, "${var.serving_schema}",
+                         --app-schema, erpinv_app, --warehouse-id, "${var.warehouse_id}",
+                         --lakebase-project, "${var.lakebase_project}", --app-name, "${var.app_name}",
+                         --mode, refresh]

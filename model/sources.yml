@@ -1,0 +1,334 @@
+# Bronze contract — daily landed ERP extracts (schema erp_inv_bronze).
+# One table per source object per platform family; the instance is the _source_system column.
+# Every bronze table also carries the landing columns below. Types are Spark SQL types.
+# Values are stored as the ERP stores them (padding, leading zeros, implied decimals, Julian dates) —
+# decoding is the silver layer's job, so tests can prove it.
+landing_columns:
+  - {name: _source_system, type: STRING, desc: "JDE_APAC | JDE_AMER | JDE_EMEA | ORA_INTL | ORA_AMER | SAP_S4"}
+  - {name: _extract_date, type: DATE, desc: "business date the extract represents (partition column)"}
+  - {name: _extract_ts, type: TIMESTAMP, desc: "when the extract was taken in the source"}
+
+tables:
+  extract_manifest:
+    family: ALL
+    desc: "One row per source system × extract date × table landed (absence = missing extract)"
+    columns:
+      - {name: source_system, type: STRING}
+      - {name: extract_date, type: DATE}
+      - {name: table_name, type: STRING}
+      - {name: row_count, type: BIGINT}
+      - {name: landed_at, type: TIMESTAMP}
+    no_landing_columns: true
+
+  # ----------------------------------------------------------------- JD Edwards E1 (JDE_APAC, JDE_AMER, JDE_EMEA)
+  jde_f41021:
+    family: JDE_E1
+    desc: "Item Location — quantity on hand per item × branch/plant × location × lot"
+    columns:
+      - {name: LIITM, type: BIGINT, desc: "short item number"}
+      - {name: LIMCU, type: STRING, desc: "branch/plant, CHAR(12) right-justified (e.g. '        AU10')"}
+      - {name: LILOCN, type: STRING, desc: "location"}
+      - {name: LILOTN, type: STRING, desc: "lot/serial ('' = not lot controlled)"}
+      - {name: LIPBIN, type: STRING, desc: "P primary / S secondary"}
+      - {name: LILOTS, type: STRING, desc: "lot status code at location ('' = approved)"}
+      - {name: LIPQOH, type: BIGINT, desc: "quantity on hand, implied decimals per instance"}
+      - {name: LIHCOM, type: BIGINT, desc: "hard committed (informational)"}
+      - {name: LIPCOM, type: BIGINT, desc: "soft committed (informational)"}
+  jde_f4108:
+    family: JDE_E1
+    desc: "Lot Master"
+    columns:
+      - {name: IOITM, type: BIGINT}
+      - {name: IOMCU, type: STRING}
+      - {name: IOLOTN, type: STRING}
+      - {name: IOLOTS, type: STRING, desc: "lot status code (UDC 41/L), '' = approved"}
+      - {name: IOMMEJ, type: INT, desc: "lot expiration date, Julian CYYDDD (0 = none)"}
+  jde_f4101:
+    family: JDE_E1
+    desc: "Item Master"
+    columns:
+      - {name: IMITM, type: BIGINT, desc: "short item number"}
+      - {name: IMLITM, type: STRING, desc: "2nd item number (business item number)"}
+      - {name: IMDSC1, type: STRING}
+      - {name: IMSTKT, type: STRING, desc: "stocking type S/P/M/K"}
+      - {name: IMGLPT, type: STRING, desc: "G/L class — drives inventory category (FG01, FG02, RM01, PK01, WP01)"}
+      - {name: IMUOM1, type: STRING, desc: "primary UOM"}
+      - {name: IMLOTS, type: STRING, desc: "lot process type ('' = not lot controlled, '1' = lot controlled)"}
+      - {name: IMSRP1, type: STRING, desc: "sales category 1 = franchise code"}
+  jde_f4105:
+    family: JDE_E1
+    desc: "Item Cost"
+    columns:
+      - {name: COITM, type: BIGINT}
+      - {name: COMCU, type: STRING, desc: "blank = cost level 1 (item level)"}
+      - {name: COLEDG, type: STRING, desc: "cost method; '07' = standard"}
+      - {name: COUNCS, type: BIGINT, desc: "unit cost, 4 implied decimals"}
+      - {name: COCSIN, type: STRING, desc: "'I' = inventory cost method flag"}
+  jde_f0006:
+    family: JDE_E1
+    desc: "Business Unit Master (branch/plants incl. customer consignment branches)"
+    columns:
+      - {name: MCMCU, type: STRING, desc: "CHAR(12) right-justified"}
+      - {name: MCDL01, type: STRING}
+      - {name: MCCO, type: STRING, desc: "company (5 chars, zero padded)"}
+      - {name: MCAN8, type: BIGINT, desc: "address number — the customer for consignment branches"}
+      - {name: MCRP01, type: STRING, desc: "category code 01: 'CSG' = customer consignment, 'PLT' plant, 'DC' distribution"}
+      - {name: MCSTYL, type: STRING, desc: "BU type ('IS' inventory)"}
+  jde_f0010:
+    family: JDE_E1
+    desc: "Company Constants"
+    columns:
+      - {name: CCCO, type: STRING}
+      - {name: CCNAME, type: STRING}
+      - {name: CCCRCD, type: STRING, desc: "company currency"}
+  jde_f0101:
+    family: JDE_E1
+    desc: "Address Book Master"
+    columns:
+      - {name: ABAN8, type: BIGINT}
+      - {name: ABALPH, type: STRING, desc: "alpha name"}
+      - {name: ABAT1, type: STRING, desc: "search type, 'C' = customer"}
+  jde_f0116:
+    family: JDE_E1
+    desc: "Address by Date"
+    columns:
+      - {name: ALAN8, type: BIGINT}
+      - {name: ALCTY1, type: STRING}
+      - {name: ALCTR, type: STRING, desc: "country"}
+  jde_f0005_lot_status:
+    family: JDE_E1
+    desc: "UDC 41/L lot status codes"
+    columns:
+      - {name: DRSY, type: STRING, desc: "'41'"}
+      - {name: DRRT, type: STRING, desc: "'L'"}
+      - {name: DRKY, type: STRING, desc: "code ('' approved, Q, I, H, R, M)"}
+      - {name: DRDL01, type: STRING}
+  jde_f4801:
+    family: JDE_E1
+    desc: "Work Order Master"
+    columns:
+      - {name: WADOCO, type: BIGINT}
+      - {name: WAITM, type: BIGINT}
+      - {name: WAMCU, type: STRING}
+      - {name: WASRST, type: STRING, desc: "status code; < '90' = open"}
+      - {name: WAUORG, type: BIGINT, desc: "order quantity, implied decimals"}
+      - {name: WASOQS, type: BIGINT, desc: "quantity completed, implied decimals"}
+      - {name: WASOCN, type: BIGINT, desc: "quantity scrapped, implied decimals"}
+
+  # ----------------------------------------------------------------- Oracle EBS R12 (ORA_INTL, ORA_AMER)
+  ora_mtl_onhand_quantities_detail:
+    family: ORACLE_EBS
+    columns:
+      - {name: onhand_quantities_id, type: BIGINT}
+      - {name: inventory_item_id, type: BIGINT}
+      - {name: organization_id, type: BIGINT}
+      - {name: subinventory_code, type: STRING}
+      - {name: locator_id, type: BIGINT}
+      - {name: lot_number, type: STRING}
+      - {name: primary_transaction_quantity, type: "DECIMAL(18,4)"}
+      - {name: transaction_uom_code, type: STRING}
+      - {name: is_consigned, type: INT, desc: "1 = vendor-owned consigned (excluded), 2 = owned"}
+  ora_mtl_secondary_inventories:
+    family: ORACLE_EBS
+    columns:
+      - {name: secondary_inventory_name, type: STRING}
+      - {name: organization_id, type: BIGINT}
+      - {name: description, type: STRING}
+      - {name: availability_type, type: INT, desc: "1 nettable, 2 non-nettable"}
+      - {name: asset_inventory, type: INT}
+      - {name: status_id, type: BIGINT}
+      - {name: attribute1, type: STRING, desc: "DFF: customer account number (consignment subinventories)"}
+      - {name: attribute2, type: STRING, desc: "DFF: 'CONSIGNMENT' | 'STORES' | 'MRB' | 'RETURNS'"}
+  ora_mtl_material_statuses_b:
+    family: ORACLE_EBS
+    columns:
+      - {name: status_id, type: BIGINT}
+      - {name: status_code, type: STRING, desc: "Active | QA Hold | Quarantine | Inspection"}
+      - {name: availability_type, type: INT}
+      - {name: enabled_flag, type: STRING}
+  ora_mtl_lot_numbers:
+    family: ORACLE_EBS
+    columns:
+      - {name: inventory_item_id, type: BIGINT}
+      - {name: organization_id, type: BIGINT}
+      - {name: lot_number, type: STRING}
+      - {name: expiration_date, type: TIMESTAMP}
+      - {name: status_id, type: BIGINT, desc: "lot material status (overrides subinventory status)"}
+  ora_mtl_system_items_b:
+    family: ORACLE_EBS
+    columns:
+      - {name: inventory_item_id, type: BIGINT}
+      - {name: organization_id, type: BIGINT}
+      - {name: segment1, type: STRING, desc: "item number"}
+      - {name: description, type: STRING}
+      - {name: item_type, type: STRING, desc: "FG | K | P | SA"}
+      - {name: primary_uom_code, type: STRING}
+      - {name: lot_control_code, type: INT, desc: "1 none, 2 full"}
+      - {name: shelf_life_days, type: INT}
+      - {name: attribute3, type: STRING, desc: "DFF: franchise"}
+  ora_cst_item_costs:
+    family: ORACLE_EBS
+    columns:
+      - {name: inventory_item_id, type: BIGINT}
+      - {name: organization_id, type: BIGINT}
+      - {name: cost_type_id, type: INT, desc: "1 = Frozen (standard)"}
+      - {name: item_cost, type: "DECIMAL(18,6)"}
+  ora_org_organization_definitions:
+    family: ORACLE_EBS
+    columns:
+      - {name: organization_id, type: BIGINT}
+      - {name: organization_code, type: STRING}
+      - {name: organization_name, type: STRING}
+      - {name: set_of_books_id, type: BIGINT}
+  ora_gl_ledgers:
+    family: ORACLE_EBS
+    columns:
+      - {name: ledger_id, type: BIGINT}
+      - {name: name, type: STRING}
+      - {name: currency_code, type: STRING}
+  ora_hz_cust_accounts:
+    family: ORACLE_EBS
+    columns:
+      - {name: cust_account_id, type: BIGINT}
+      - {name: party_id, type: BIGINT}
+      - {name: account_number, type: STRING}
+      - {name: status, type: STRING}
+  ora_hz_parties:
+    family: ORACLE_EBS
+    columns:
+      - {name: party_id, type: BIGINT}
+      - {name: party_name, type: STRING}
+      - {name: city, type: STRING}
+      - {name: country, type: STRING}
+  ora_wip_discrete_jobs:
+    family: ORACLE_EBS
+    columns:
+      - {name: wip_entity_id, type: BIGINT}
+      - {name: organization_id, type: BIGINT}
+      - {name: primary_item_id, type: BIGINT}
+      - {name: status_type, type: INT, desc: "1 Unreleased, 3 Released, 4 Complete, 6 On Hold, 7 Cancelled, 12 Closed"}
+      - {name: start_quantity, type: "DECIMAL(18,4)"}
+      - {name: quantity_completed, type: "DECIMAL(18,4)"}
+      - {name: quantity_scrapped, type: "DECIMAL(18,4)"}
+
+  # ----------------------------------------------------------------- SAP S/4HANA (SAP_S4)
+  sap_mara:
+    family: SAP_S4
+    columns:
+      - {name: MATNR, type: STRING, desc: "CHAR(40), leading zeros for numeric numbers"}
+      - {name: MTART, type: STRING, desc: "FERT | HAWA | ZIMP | ROH | VERP | HALB"}
+      - {name: MEINS, type: STRING}
+      - {name: MATKL, type: STRING, desc: "material group = franchise code"}
+  sap_makt:
+    family: SAP_S4
+    columns:
+      - {name: MATNR, type: STRING}
+      - {name: SPRAS, type: STRING}
+      - {name: MAKTX, type: STRING}
+  sap_marc:
+    family: SAP_S4
+    columns:
+      - {name: MATNR, type: STRING}
+      - {name: WERKS, type: STRING}
+      - {name: XCHPF, type: STRING, desc: "'X' = batch managed"}
+  sap_mard:
+    family: SAP_S4
+    desc: "Storage location stock (S/4: compatibility view over MATDOC) — includes batch totals"
+    columns:
+      - {name: MATNR, type: STRING}
+      - {name: WERKS, type: STRING}
+      - {name: LGORT, type: STRING}
+      - {name: LABST, type: "DECIMAL(13,3)"}
+      - {name: INSME, type: "DECIMAL(13,3)"}
+      - {name: SPEME, type: "DECIMAL(13,3)"}
+      - {name: UMLME, type: "DECIMAL(13,3)"}
+      - {name: EINME, type: "DECIMAL(13,3)"}
+      - {name: RETME, type: "DECIMAL(13,3)"}
+      - {name: DISKZ, type: STRING, desc: "storage location MRP indicator: '' with plant, '1' separately, '2' excluded"}
+  sap_mchb:
+    family: SAP_S4
+    columns:
+      - {name: MATNR, type: STRING}
+      - {name: WERKS, type: STRING}
+      - {name: LGORT, type: STRING}
+      - {name: CHARG, type: STRING}
+      - {name: CLABS, type: "DECIMAL(13,3)"}
+      - {name: CINSM, type: "DECIMAL(13,3)"}
+      - {name: CSPEM, type: "DECIMAL(13,3)"}
+      - {name: CUMLM, type: "DECIMAL(13,3)"}
+      - {name: CEINM, type: "DECIMAL(13,3)"}
+      - {name: CRETM, type: "DECIMAL(13,3)"}
+  sap_mch1:
+    family: SAP_S4
+    columns:
+      - {name: MATNR, type: STRING}
+      - {name: CHARG, type: STRING}
+      - {name: VFDAT, type: DATE, desc: "shelf-life expiration date"}
+      - {name: HSDAT, type: DATE, desc: "date of manufacture"}
+  sap_msku:
+    family: SAP_S4
+    desc: "Special stock with customer (SOBKZ W = consignment)"
+    columns:
+      - {name: MATNR, type: STRING}
+      - {name: WERKS, type: STRING}
+      - {name: CHARG, type: STRING}
+      - {name: SOBKZ, type: STRING}
+      - {name: KUNNR, type: STRING, desc: "CHAR(10) leading zeros"}
+      - {name: KULAB, type: "DECIMAL(13,3)"}
+      - {name: KUINS, type: "DECIMAL(13,3)"}
+      - {name: KUEIN, type: "DECIMAL(13,3)"}
+  sap_mbew:
+    family: SAP_S4
+    columns:
+      - {name: MATNR, type: STRING}
+      - {name: BWKEY, type: STRING, desc: "valuation area = plant"}
+      - {name: BWTAR, type: STRING}
+      - {name: VPRSV, type: STRING, desc: "S standard, V moving average"}
+      - {name: STPRS, type: "DECIMAL(11,2)"}
+      - {name: VERPR, type: "DECIMAL(11,2)"}
+      - {name: PEINH, type: INT, desc: "price unit"}
+  sap_t001w:
+    family: SAP_S4
+    columns:
+      - {name: WERKS, type: STRING}
+      - {name: NAME1, type: STRING}
+      - {name: BWKEY, type: STRING}
+      - {name: LAND1, type: STRING}
+  sap_t001k:
+    family: SAP_S4
+    columns:
+      - {name: BWKEY, type: STRING}
+      - {name: BUKRS, type: STRING}
+  sap_t001:
+    family: SAP_S4
+    columns:
+      - {name: BUKRS, type: STRING}
+      - {name: BUTXT, type: STRING}
+      - {name: WAERS, type: STRING}
+  sap_kna1:
+    family: SAP_S4
+    columns:
+      - {name: KUNNR, type: STRING}
+      - {name: NAME1, type: STRING}
+      - {name: ORT01, type: STRING}
+      - {name: LAND1, type: STRING}
+  sap_aufk:
+    family: SAP_S4
+    columns:
+      - {name: AUFNR, type: STRING, desc: "CHAR(12) leading zeros"}
+      - {name: AUTYP, type: STRING, desc: "'10' production order"}
+      - {name: WERKS, type: STRING}
+      - {name: PHAS1, type: STRING, desc: "'X' released"}
+      - {name: PHAS2, type: STRING, desc: "'X' completed"}
+      - {name: PHAS3, type: STRING, desc: "'X' closed"}
+      - {name: LOEKZ, type: STRING, desc: "'X' deletion flag"}
+  sap_afpo:
+    family: SAP_S4
+    columns:
+      - {name: AUFNR, type: STRING}
+      - {name: POSNR, type: STRING}
+      - {name: MATNR, type: STRING}
+      - {name: PWERK, type: STRING}
+      - {name: PSMNG, type: "DECIMAL(13,3)", desc: "order item quantity"}
+      - {name: WEMNG, type: "DECIMAL(13,3)", desc: "goods received"}
+      - {name: PSAMG, type: "DECIMAL(13,3)", desc: "scrap quantity"}

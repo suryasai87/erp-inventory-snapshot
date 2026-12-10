@@ -1,0 +1,14 @@
+.databricks/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+frontend/dist/
+.DS_Store
+/tmp/
+docs/research/
+tests/ui/node_modules/
+tests/ui/test-results/
+.env
+*.local.json

@@ -1,0 +1,82 @@
+# =============================================================================
+# Databricks App — FastAPI + React monolith (app/app.py serves /api/* and the built UI in app/static)
+#
+# Every ERPINV_* setting the backend reads (app/backend/core/config.py) is set here from bundle variables and
+# resource references, so another workspace/target gets its own catalog, Lakebase project, warehouse, jobs and
+# admins. The deployer is always the first bootstrap admin; more admins are granted in the app (never here).
+#
+# App resources (the app service principal is granted these on deploy):
+#   sql-warehouse   CAN_USE                 → ERPINV_WAREHOUSE_ID (warehouse read tier, app_settings)
+#   postgres        CAN_CONNECT_AND_CREATE  on branch production / databricks-postgres (creates the app SP's
+#                                           LAKEBASE_OAUTH_V1 role dbrx-apps-<client id>; the setup job grants it
+#                                           USAGE+SELECT on erp_inv_serving and USAGE+DML on erpinv_app)
+#   daily-job       CAN_MANAGE_RUN          → ERPINV_DAILY_JOB_ID (admin "re-snapshot with current rules", run list)
+#   setup-job       CAN_MANAGE_RUN          → ERPINV_SETUP_JOB_ID (Where-it-runs link)
+# No user_api_scopes: the app acts as its service principal.
+# =============================================================================
+resources:
+  apps:
+    erpinv_app:
+      name: ${var.app_name}
+      description: "Multi-ERP Inventory Snapshot — daily on-hand and nettable FG/RM/WIP at customer × item across six ERPs (synthetic data)"
+      source_code_path: ../app
+      compute_size: MEDIUM
+      config:
+        command: ["python", "app.py"]
+        env:
+          - name: ERPINV_APP_NAME
+            value: ${var.app_name}
+          - name: ERPINV_CATALOG
+            value: ${var.catalog}
+          - name: ERPINV_BRONZE_SCHEMA
+            value: ${var.bronze_schema}
+          - name: ERPINV_SILVER_SCHEMA
+            value: ${var.silver_schema}
+          - name: ERPINV_GOLD_SCHEMA
+            value: ${var.gold_schema}
+          - name: ERPINV_SERVING_SCHEMA
+            value: ${var.serving_schema}
+          - name: ERPINV_APP_SCHEMA
+            value: erpinv_app
+          - name: ERPINV_WAREHOUSE_ID
+            value_from: sql-warehouse
+          - name: ERPINV_LAKEBASE_PROJECT
+            value: ${var.lakebase_project}
+          - name: ERPINV_LAKEBASE_BRANCH
+            value: production
+          - name: ERPINV_LAKEBASE_ENDPOINT
+            value: primary
+          - name: ERPINV_LAKEBASE_DATABASE
+            value: databricks_postgres
+          - name: ERPINV_PLATFORM_ADMINS
+            value: "${workspace.current_user.userName},${var.platform_admins}"
+          - name: ERPINV_DAILY_JOB_ID
+            value: ${resources.jobs.erpinv_daily.id}
+          - name: ERPINV_SETUP_JOB_ID
+            value: ${resources.jobs.erpinv_setup.id}
+          - name: ERPINV_ALLOW_MUTATIONS
+            value: "true"
+          - name: ERPINV_REQUIRE_SECOND_APPROVER
+            value: ${var.require_second_approver}
+      resources:
+        - name: sql-warehouse
+          description: Warehouse read tier (Unity Catalog gold) and the app_settings lookup
+          sql_warehouse:
+            id: ${var.warehouse_id}
+            permission: CAN_USE
+        - name: postgres
+          description: Lakebase production branch — serving schema (synced gold) + app schema erpinv_app
+          postgres:
+            branch: projects/${var.lakebase_project}/branches/production
+            database: projects/${var.lakebase_project}/branches/production/databases/databricks-postgres
+            permission: CAN_CONNECT_AND_CREATE
+        - name: daily-job
+          description: Daily snapshot job — admins re-snapshot a date with the current rules (skip_landing=true)
+          job:
+            id: ${resources.jobs.erpinv_daily.id}
+            permission: CAN_MANAGE_RUN
+        - name: setup-job
+          description: Setup job (history install, reference, Lakebase app schema, synced tables, grants)
+          job:
+            id: ${resources.jobs.erpinv_setup.id}
+            permission: CAN_MANAGE_RUN

@@ -1,0 +1,32 @@
+// Shared components — import from "../../components" in pages. TrendChart (recharts) is imported directly from
+// "../../components/TrendChart" so the chart library stays in the pages that draw charts.
+export { Banner } from "./Banner";
+export { BarList, SplitBar } from "./Bars";
+export type { BarDatum, SplitPart } from "./Bars";
+export { Card } from "./Card";
+export { DataTable } from "./DataTable";
+export type { Column, SortState } from "./DataTable";
+export { EmptyState } from "./EmptyState";
+export { ErpBadge } from "./ErpBadge";
+export { ErrorBoundary } from "./ErrorBoundary";
+export { ErrorState } from "./ErrorState";
+export { default as FlowDiagram } from "./FlowDiagram";
+export type { FlowEdge, FlowGroup, FlowLane, FlowNode, FlowZone } from "./FlowDiagram";
+export { KpiTile } from "./KpiTile";
+export type { KpiTileProps } from "./KpiTile";
+export { ConfirmModal, Modal } from "./Modal";
+export { MultiSparkline } from "./MultiSparkline";
+export type { SparkSeries } from "./MultiSparkline";
+export { PageHeader } from "./PageHeader";
+export { Pagination } from "./Pagination";
+export { SideDrawer } from "./SideDrawer";
+export { Skeleton, SkeletonCard, SkeletonTiles } from "./Skeleton";
+export { SourcePill, StorePill } from "./SourcePill";
+export { Sparkline } from "./Sparkline";
+export { StatusChip } from "./StatusChip";
+export type { Tone } from "./StatusChip";
+export { StatusGrid } from "./StatusGrid";
+export type { GridCell } from "./StatusGrid";
+export { Tooltip } from "./Tooltip";
+export { Button, FilterChip, Segmented } from "./ui";
+export { AXIS, GRID, SERIES, TOOLTIP } from "./chartTheme";

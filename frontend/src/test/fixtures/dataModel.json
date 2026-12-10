@@ -1,0 +1,5233 @@
+{
+ "domains": [
+  {
+   "id": "erp_jde",
+   "label": "ERP extracts \u2014 JD Edwards E1",
+   "desc": "F41021 item location, F4108 lot master, F4101/F4105 item + cost, F0006 branch plants, F4801 work orders.",
+   "tables": [
+    "jde_f41021",
+    "jde_f4108",
+    "jde_f4101",
+    "jde_f4105",
+    "jde_f0006",
+    "jde_f0010",
+    "jde_f0101",
+    "jde_f0116",
+    "jde_f0005_lot_status",
+    "jde_f4801"
+   ]
+  },
+  {
+   "id": "erp_oracle",
+   "label": "ERP extracts \u2014 Oracle EBS",
+   "desc": "On-hand detail, subinventories, material statuses, lots, items, frozen cost, customers, discrete jobs.",
+   "tables": [
+    "ora_mtl_onhand_quantities_detail",
+    "ora_mtl_secondary_inventories",
+    "ora_mtl_material_statuses_b",
+    "ora_mtl_lot_numbers",
+    "ora_mtl_system_items_b",
+    "ora_cst_item_costs",
+    "ora_org_organization_definitions",
+    "ora_gl_ledgers",
+    "ora_hz_cust_accounts",
+    "ora_hz_parties",
+    "ora_wip_discrete_jobs"
+   ]
+  },
+  {
+   "id": "erp_sap",
+   "label": "ERP extracts \u2014 SAP S/4HANA",
+   "desc": "MARA/MARC/MARD/MCHB/MSKU stock, MBEW valuation, AUFK/AFPO production orders.",
+   "tables": [
+    "sap_mara",
+    "sap_makt",
+    "sap_marc",
+    "sap_mard",
+    "sap_mchb",
+    "sap_mch1",
+    "sap_msku",
+    "sap_mbew",
+    "sap_t001w",
+    "sap_t001k",
+    "sap_t001",
+    "sap_kna1",
+    "sap_aufk",
+    "sap_afpo"
+   ]
+  },
+  {
+   "id": "load",
+   "label": "Load control",
+   "desc": "What landed, per source and extract date.",
+   "tables": [
+    "extract_manifest",
+    "app_settings"
+   ]
+  },
+  {
+   "id": "conform",
+   "label": "Conformed positions",
+   "desc": "One row per quantity slice after decoding every ERP's encoding.",
+   "tables": [
+    "inv_position_daily",
+    "inv_position_latest",
+    "dim_org"
+   ]
+  },
+  {
+   "id": "reference",
+   "label": "Governed reference",
+   "desc": "Per-ERP conformance as data: sources, category map, status map, FX, cross-references, nettable rule history.",
+   "tables": [
+    "ref_source_system",
+    "ref_item_category_map",
+    "ref_source_status_map",
+    "ref_nettable_rule",
+    "ref_fx_rate_daily",
+    "ref_customer_xref",
+    "ref_item_xref"
+   ]
+  },
+  {
+   "id": "dims",
+   "label": "Conformed dimensions",
+   "desc": "Type-1 current dimensions of the latest extract.",
+   "tables": [
+    "dim_erp_source",
+    "dim_item",
+    "dim_customer",
+    "dim_stock_status",
+    "dim_date"
+   ]
+  },
+  {
+   "id": "snapshot",
+   "label": "Inventory snapshot",
+   "desc": "The daily periodic snapshot at customer \u00d7 item and its daily rollup.",
+   "tables": [
+    "fact_inventory_snapshot_daily",
+    "agg_inventory_daily"
+   ]
+  },
+  {
+   "id": "quality",
+   "label": "Data quality",
+   "desc": "Load audit per date \u00d7 source and the DQ checks (reconciliation must be 0).",
+   "tables": [
+    "snapshot_load_audit",
+    "dq_check_result"
+   ]
+  },
+  {
+   "id": "governance",
+   "label": "Governed nettable rules",
+   "desc": "Business-authored rules: propose \u2192 impact preview \u2192 approve; versioned.",
+   "tables": [
+    "nettable_rule",
+    "rule_version",
+    "rule_change_request"
+   ]
+  },
+  {
+   "id": "admin",
+   "label": "Admins & audit",
+   "desc": "App admins granted in-app and every audited action.",
+   "tables": [
+    "app_admin",
+    "audit_event"
+   ]
+  }
+ ],
+ "tables": [
+  {
+   "name": "extract_manifest",
+   "layer": "bronze",
+   "schema": "erp_inv_bronze",
+   "primary_key": [],
+   "columns": [
+    {
+     "name": "source_system",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "extract_date",
+     "type": "DATE",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "table_name",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "row_count",
+     "type": "BIGINT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "landed_at",
+     "type": "TIMESTAMP",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "One row per source system \u00d7 extract date \u00d7 table landed (absence = missing extract)",
+   "serve": false
+  },
+  {
+   "name": "jde_f41021",
+   "layer": "bronze",
+   "schema": "erp_inv_bronze",
+   "primary_key": [],
+   "columns": [
+    {
+     "name": "LIITM",
+     "type": "BIGINT",
+     "desc": "short item number",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "LIMCU",
+     "type": "STRING",
+     "desc": "branch/plant, CHAR(12) right-justified (e.g. '        AU10')",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "LILOCN",
+     "type": "STRING",
+     "desc": "location",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "LILOTN",
+     "type": "STRING",
+     "desc": "lot/serial ('' = not lot controlled)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "LIPBIN",
+     "type": "STRING",
+     "desc": "P primary / S secondary",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "LILOTS",
+     "type": "STRING",
+     "desc": "lot status code at location ('' = approved)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "LIPQOH",
+     "type": "BIGINT",
+     "desc": "quantity on hand, implied decimals per instance",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "LIHCOM",
+     "type": "BIGINT",
+     "desc": "hard committed (informational)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "LIPCOM",
+     "type": "BIGINT",
+     "desc": "soft committed (informational)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_source_system",
+     "type": "STRING",
+     "desc": "JDE_APAC | JDE_AMER | JDE_EMEA | ORA_INTL | ORA_AMER | SAP_S4",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_date",
+     "type": "DATE",
+     "desc": "business date the extract represents (partition column)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_ts",
+     "type": "TIMESTAMP",
+     "desc": "when the extract was taken in the source",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "Item Location \u2014 quantity on hand per item \u00d7 branch/plant \u00d7 location \u00d7 lot",
+   "serve": false
+  },
+  {
+   "name": "jde_f4108",
+   "layer": "bronze",
+   "schema": "erp_inv_bronze",
+   "primary_key": [],
+   "columns": [
+    {
+     "name": "IOITM",
+     "type": "BIGINT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "IOMCU",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "IOLOTN",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "IOLOTS",
+     "type": "STRING",
+     "desc": "lot status code (UDC 41/L), '' = approved",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "IOMMEJ",
+     "type": "INT",
+     "desc": "lot expiration date, Julian CYYDDD (0 = none)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_source_system",
+     "type": "STRING",
+     "desc": "JDE_APAC | JDE_AMER | JDE_EMEA | ORA_INTL | ORA_AMER | SAP_S4",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_date",
+     "type": "DATE",
+     "desc": "business date the extract represents (partition column)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_ts",
+     "type": "TIMESTAMP",
+     "desc": "when the extract was taken in the source",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "Lot Master",
+   "serve": false
+  },
+  {
+   "name": "jde_f4101",
+   "layer": "bronze",
+   "schema": "erp_inv_bronze",
+   "primary_key": [],
+   "columns": [
+    {
+     "name": "IMITM",
+     "type": "BIGINT",
+     "desc": "short item number",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "IMLITM",
+     "type": "STRING",
+     "desc": "2nd item number (business item number)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "IMDSC1",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "IMSTKT",
+     "type": "STRING",
+     "desc": "stocking type S/P/M/K",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "IMGLPT",
+     "type": "STRING",
+     "desc": "G/L class \u2014 drives inventory category (FG01, FG02, RM01, PK01, WP01)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "IMUOM1",
+     "type": "STRING",
+     "desc": "primary UOM",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "IMLOTS",
+     "type": "STRING",
+     "desc": "lot process type ('' = not lot controlled, '1' = lot controlled)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "IMSRP1",
+     "type": "STRING",
+     "desc": "sales category 1 = franchise code",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_source_system",
+     "type": "STRING",
+     "desc": "JDE_APAC | JDE_AMER | JDE_EMEA | ORA_INTL | ORA_AMER | SAP_S4",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_date",
+     "type": "DATE",
+     "desc": "business date the extract represents (partition column)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_ts",
+     "type": "TIMESTAMP",
+     "desc": "when the extract was taken in the source",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "Item Master",
+   "serve": false
+  },
+  {
+   "name": "jde_f4105",
+   "layer": "bronze",
+   "schema": "erp_inv_bronze",
+   "primary_key": [],
+   "columns": [
+    {
+     "name": "COITM",
+     "type": "BIGINT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "COMCU",
+     "type": "STRING",
+     "desc": "blank = cost level 1 (item level)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "COLEDG",
+     "type": "STRING",
+     "desc": "cost method; '07' = standard",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "COUNCS",
+     "type": "BIGINT",
+     "desc": "unit cost, 4 implied decimals",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "COCSIN",
+     "type": "STRING",
+     "desc": "'I' = inventory cost method flag",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_source_system",
+     "type": "STRING",
+     "desc": "JDE_APAC | JDE_AMER | JDE_EMEA | ORA_INTL | ORA_AMER | SAP_S4",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_date",
+     "type": "DATE",
+     "desc": "business date the extract represents (partition column)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_ts",
+     "type": "TIMESTAMP",
+     "desc": "when the extract was taken in the source",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "Item Cost",
+   "serve": false
+  },
+  {
+   "name": "jde_f0006",
+   "layer": "bronze",
+   "schema": "erp_inv_bronze",
+   "primary_key": [],
+   "columns": [
+    {
+     "name": "MCMCU",
+     "type": "STRING",
+     "desc": "CHAR(12) right-justified",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "MCDL01",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "MCCO",
+     "type": "STRING",
+     "desc": "company (5 chars, zero padded)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "MCAN8",
+     "type": "BIGINT",
+     "desc": "address number \u2014 the customer for consignment branches",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "MCRP01",
+     "type": "STRING",
+     "desc": "category code 01: 'CSG' = customer consignment, 'PLT' plant, 'DC' distribution",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "MCSTYL",
+     "type": "STRING",
+     "desc": "BU type ('IS' inventory)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_source_system",
+     "type": "STRING",
+     "desc": "JDE_APAC | JDE_AMER | JDE_EMEA | ORA_INTL | ORA_AMER | SAP_S4",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_date",
+     "type": "DATE",
+     "desc": "business date the extract represents (partition column)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_ts",
+     "type": "TIMESTAMP",
+     "desc": "when the extract was taken in the source",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "Business Unit Master (branch/plants incl. customer consignment branches)",
+   "serve": false
+  },
+  {
+   "name": "jde_f0010",
+   "layer": "bronze",
+   "schema": "erp_inv_bronze",
+   "primary_key": [],
+   "columns": [
+    {
+     "name": "CCCO",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "CCNAME",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "CCCRCD",
+     "type": "STRING",
+     "desc": "company currency",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_source_system",
+     "type": "STRING",
+     "desc": "JDE_APAC | JDE_AMER | JDE_EMEA | ORA_INTL | ORA_AMER | SAP_S4",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_date",
+     "type": "DATE",
+     "desc": "business date the extract represents (partition column)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_ts",
+     "type": "TIMESTAMP",
+     "desc": "when the extract was taken in the source",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "Company Constants",
+   "serve": false
+  },
+  {
+   "name": "jde_f0101",
+   "layer": "bronze",
+   "schema": "erp_inv_bronze",
+   "primary_key": [],
+   "columns": [
+    {
+     "name": "ABAN8",
+     "type": "BIGINT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "ABALPH",
+     "type": "STRING",
+     "desc": "alpha name",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "ABAT1",
+     "type": "STRING",
+     "desc": "search type, 'C' = customer",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_source_system",
+     "type": "STRING",
+     "desc": "JDE_APAC | JDE_AMER | JDE_EMEA | ORA_INTL | ORA_AMER | SAP_S4",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_date",
+     "type": "DATE",
+     "desc": "business date the extract represents (partition column)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_ts",
+     "type": "TIMESTAMP",
+     "desc": "when the extract was taken in the source",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "Address Book Master",
+   "serve": false
+  },
+  {
+   "name": "jde_f0116",
+   "layer": "bronze",
+   "schema": "erp_inv_bronze",
+   "primary_key": [],
+   "columns": [
+    {
+     "name": "ALAN8",
+     "type": "BIGINT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "ALCTY1",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "ALCTR",
+     "type": "STRING",
+     "desc": "country",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_source_system",
+     "type": "STRING",
+     "desc": "JDE_APAC | JDE_AMER | JDE_EMEA | ORA_INTL | ORA_AMER | SAP_S4",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_date",
+     "type": "DATE",
+     "desc": "business date the extract represents (partition column)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_ts",
+     "type": "TIMESTAMP",
+     "desc": "when the extract was taken in the source",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "Address by Date",
+   "serve": false
+  },
+  {
+   "name": "jde_f0005_lot_status",
+   "layer": "bronze",
+   "schema": "erp_inv_bronze",
+   "primary_key": [],
+   "columns": [
+    {
+     "name": "DRSY",
+     "type": "STRING",
+     "desc": "'41'",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "DRRT",
+     "type": "STRING",
+     "desc": "'L'",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "DRKY",
+     "type": "STRING",
+     "desc": "code ('' approved, Q, I, H, R, M)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "DRDL01",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_source_system",
+     "type": "STRING",
+     "desc": "JDE_APAC | JDE_AMER | JDE_EMEA | ORA_INTL | ORA_AMER | SAP_S4",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_date",
+     "type": "DATE",
+     "desc": "business date the extract represents (partition column)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_ts",
+     "type": "TIMESTAMP",
+     "desc": "when the extract was taken in the source",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "UDC 41/L lot status codes",
+   "serve": false
+  },
+  {
+   "name": "jde_f4801",
+   "layer": "bronze",
+   "schema": "erp_inv_bronze",
+   "primary_key": [],
+   "columns": [
+    {
+     "name": "WADOCO",
+     "type": "BIGINT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "WAITM",
+     "type": "BIGINT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "WAMCU",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "WASRST",
+     "type": "STRING",
+     "desc": "status code; < '90' = open",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "WAUORG",
+     "type": "BIGINT",
+     "desc": "order quantity, implied decimals",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "WASOQS",
+     "type": "BIGINT",
+     "desc": "quantity completed, implied decimals",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "WASOCN",
+     "type": "BIGINT",
+     "desc": "quantity scrapped, implied decimals",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_source_system",
+     "type": "STRING",
+     "desc": "JDE_APAC | JDE_AMER | JDE_EMEA | ORA_INTL | ORA_AMER | SAP_S4",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_date",
+     "type": "DATE",
+     "desc": "business date the extract represents (partition column)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_ts",
+     "type": "TIMESTAMP",
+     "desc": "when the extract was taken in the source",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "Work Order Master",
+   "serve": false
+  },
+  {
+   "name": "ora_mtl_onhand_quantities_detail",
+   "layer": "bronze",
+   "schema": "erp_inv_bronze",
+   "primary_key": [],
+   "columns": [
+    {
+     "name": "onhand_quantities_id",
+     "type": "BIGINT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "inventory_item_id",
+     "type": "BIGINT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "organization_id",
+     "type": "BIGINT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "subinventory_code",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "locator_id",
+     "type": "BIGINT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "lot_number",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "primary_transaction_quantity",
+     "type": "DECIMAL(18,4)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "transaction_uom_code",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "is_consigned",
+     "type": "INT",
+     "desc": "1 = vendor-owned consigned (excluded), 2 = owned",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_source_system",
+     "type": "STRING",
+     "desc": "JDE_APAC | JDE_AMER | JDE_EMEA | ORA_INTL | ORA_AMER | SAP_S4",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_date",
+     "type": "DATE",
+     "desc": "business date the extract represents (partition column)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_ts",
+     "type": "TIMESTAMP",
+     "desc": "when the extract was taken in the source",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": false
+  },
+  {
+   "name": "ora_mtl_secondary_inventories",
+   "layer": "bronze",
+   "schema": "erp_inv_bronze",
+   "primary_key": [],
+   "columns": [
+    {
+     "name": "secondary_inventory_name",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "organization_id",
+     "type": "BIGINT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "description",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "availability_type",
+     "type": "INT",
+     "desc": "1 nettable, 2 non-nettable",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "asset_inventory",
+     "type": "INT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "status_id",
+     "type": "BIGINT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "attribute1",
+     "type": "STRING",
+     "desc": "DFF: customer account number (consignment subinventories)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "attribute2",
+     "type": "STRING",
+     "desc": "DFF: 'CONSIGNMENT' | 'STORES' | 'MRB' | 'RETURNS'",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_source_system",
+     "type": "STRING",
+     "desc": "JDE_APAC | JDE_AMER | JDE_EMEA | ORA_INTL | ORA_AMER | SAP_S4",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_date",
+     "type": "DATE",
+     "desc": "business date the extract represents (partition column)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_ts",
+     "type": "TIMESTAMP",
+     "desc": "when the extract was taken in the source",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": false
+  },
+  {
+   "name": "ora_mtl_material_statuses_b",
+   "layer": "bronze",
+   "schema": "erp_inv_bronze",
+   "primary_key": [],
+   "columns": [
+    {
+     "name": "status_id",
+     "type": "BIGINT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "status_code",
+     "type": "STRING",
+     "desc": "Active | QA Hold | Quarantine | Inspection",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "availability_type",
+     "type": "INT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "enabled_flag",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_source_system",
+     "type": "STRING",
+     "desc": "JDE_APAC | JDE_AMER | JDE_EMEA | ORA_INTL | ORA_AMER | SAP_S4",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_date",
+     "type": "DATE",
+     "desc": "business date the extract represents (partition column)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_ts",
+     "type": "TIMESTAMP",
+     "desc": "when the extract was taken in the source",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": false
+  },
+  {
+   "name": "ora_mtl_lot_numbers",
+   "layer": "bronze",
+   "schema": "erp_inv_bronze",
+   "primary_key": [],
+   "columns": [
+    {
+     "name": "inventory_item_id",
+     "type": "BIGINT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "organization_id",
+     "type": "BIGINT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "lot_number",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "expiration_date",
+     "type": "TIMESTAMP",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "status_id",
+     "type": "BIGINT",
+     "desc": "lot material status (overrides subinventory status)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_source_system",
+     "type": "STRING",
+     "desc": "JDE_APAC | JDE_AMER | JDE_EMEA | ORA_INTL | ORA_AMER | SAP_S4",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_date",
+     "type": "DATE",
+     "desc": "business date the extract represents (partition column)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_ts",
+     "type": "TIMESTAMP",
+     "desc": "when the extract was taken in the source",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": false
+  },
+  {
+   "name": "ora_mtl_system_items_b",
+   "layer": "bronze",
+   "schema": "erp_inv_bronze",
+   "primary_key": [],
+   "columns": [
+    {
+     "name": "inventory_item_id",
+     "type": "BIGINT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "organization_id",
+     "type": "BIGINT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "segment1",
+     "type": "STRING",
+     "desc": "item number",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "description",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "item_type",
+     "type": "STRING",
+     "desc": "FG | K | P | SA",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "primary_uom_code",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "lot_control_code",
+     "type": "INT",
+     "desc": "1 none, 2 full",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "shelf_life_days",
+     "type": "INT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "attribute3",
+     "type": "STRING",
+     "desc": "DFF: franchise",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_source_system",
+     "type": "STRING",
+     "desc": "JDE_APAC | JDE_AMER | JDE_EMEA | ORA_INTL | ORA_AMER | SAP_S4",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_date",
+     "type": "DATE",
+     "desc": "business date the extract represents (partition column)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_ts",
+     "type": "TIMESTAMP",
+     "desc": "when the extract was taken in the source",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": false
+  },
+  {
+   "name": "ora_cst_item_costs",
+   "layer": "bronze",
+   "schema": "erp_inv_bronze",
+   "primary_key": [],
+   "columns": [
+    {
+     "name": "inventory_item_id",
+     "type": "BIGINT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "organization_id",
+     "type": "BIGINT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "cost_type_id",
+     "type": "INT",
+     "desc": "1 = Frozen (standard)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "item_cost",
+     "type": "DECIMAL(18,6)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_source_system",
+     "type": "STRING",
+     "desc": "JDE_APAC | JDE_AMER | JDE_EMEA | ORA_INTL | ORA_AMER | SAP_S4",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_date",
+     "type": "DATE",
+     "desc": "business date the extract represents (partition column)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_ts",
+     "type": "TIMESTAMP",
+     "desc": "when the extract was taken in the source",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": false
+  },
+  {
+   "name": "ora_org_organization_definitions",
+   "layer": "bronze",
+   "schema": "erp_inv_bronze",
+   "primary_key": [],
+   "columns": [
+    {
+     "name": "organization_id",
+     "type": "BIGINT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "organization_code",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "organization_name",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "set_of_books_id",
+     "type": "BIGINT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_source_system",
+     "type": "STRING",
+     "desc": "JDE_APAC | JDE_AMER | JDE_EMEA | ORA_INTL | ORA_AMER | SAP_S4",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_date",
+     "type": "DATE",
+     "desc": "business date the extract represents (partition column)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_ts",
+     "type": "TIMESTAMP",
+     "desc": "when the extract was taken in the source",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": false
+  },
+  {
+   "name": "ora_gl_ledgers",
+   "layer": "bronze",
+   "schema": "erp_inv_bronze",
+   "primary_key": [],
+   "columns": [
+    {
+     "name": "ledger_id",
+     "type": "BIGINT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "name",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "currency_code",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_source_system",
+     "type": "STRING",
+     "desc": "JDE_APAC | JDE_AMER | JDE_EMEA | ORA_INTL | ORA_AMER | SAP_S4",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_date",
+     "type": "DATE",
+     "desc": "business date the extract represents (partition column)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_ts",
+     "type": "TIMESTAMP",
+     "desc": "when the extract was taken in the source",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": false
+  },
+  {
+   "name": "ora_hz_cust_accounts",
+   "layer": "bronze",
+   "schema": "erp_inv_bronze",
+   "primary_key": [],
+   "columns": [
+    {
+     "name": "cust_account_id",
+     "type": "BIGINT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "party_id",
+     "type": "BIGINT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "account_number",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "status",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_source_system",
+     "type": "STRING",
+     "desc": "JDE_APAC | JDE_AMER | JDE_EMEA | ORA_INTL | ORA_AMER | SAP_S4",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_date",
+     "type": "DATE",
+     "desc": "business date the extract represents (partition column)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_ts",
+     "type": "TIMESTAMP",
+     "desc": "when the extract was taken in the source",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": false
+  },
+  {
+   "name": "ora_hz_parties",
+   "layer": "bronze",
+   "schema": "erp_inv_bronze",
+   "primary_key": [],
+   "columns": [
+    {
+     "name": "party_id",
+     "type": "BIGINT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "party_name",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "city",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "country",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_source_system",
+     "type": "STRING",
+     "desc": "JDE_APAC | JDE_AMER | JDE_EMEA | ORA_INTL | ORA_AMER | SAP_S4",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_date",
+     "type": "DATE",
+     "desc": "business date the extract represents (partition column)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_ts",
+     "type": "TIMESTAMP",
+     "desc": "when the extract was taken in the source",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": false
+  },
+  {
+   "name": "ora_wip_discrete_jobs",
+   "layer": "bronze",
+   "schema": "erp_inv_bronze",
+   "primary_key": [],
+   "columns": [
+    {
+     "name": "wip_entity_id",
+     "type": "BIGINT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "organization_id",
+     "type": "BIGINT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "primary_item_id",
+     "type": "BIGINT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "status_type",
+     "type": "INT",
+     "desc": "1 Unreleased, 3 Released, 4 Complete, 6 On Hold, 7 Cancelled, 12 Closed",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "start_quantity",
+     "type": "DECIMAL(18,4)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "quantity_completed",
+     "type": "DECIMAL(18,4)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "quantity_scrapped",
+     "type": "DECIMAL(18,4)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_source_system",
+     "type": "STRING",
+     "desc": "JDE_APAC | JDE_AMER | JDE_EMEA | ORA_INTL | ORA_AMER | SAP_S4",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_date",
+     "type": "DATE",
+     "desc": "business date the extract represents (partition column)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_ts",
+     "type": "TIMESTAMP",
+     "desc": "when the extract was taken in the source",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": false
+  },
+  {
+   "name": "sap_mara",
+   "layer": "bronze",
+   "schema": "erp_inv_bronze",
+   "primary_key": [],
+   "columns": [
+    {
+     "name": "MATNR",
+     "type": "STRING",
+     "desc": "CHAR(40), leading zeros for numeric numbers",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "MTART",
+     "type": "STRING",
+     "desc": "FERT | HAWA | ZIMP | ROH | VERP | HALB",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "MEINS",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "MATKL",
+     "type": "STRING",
+     "desc": "material group = franchise code",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_source_system",
+     "type": "STRING",
+     "desc": "JDE_APAC | JDE_AMER | JDE_EMEA | ORA_INTL | ORA_AMER | SAP_S4",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_date",
+     "type": "DATE",
+     "desc": "business date the extract represents (partition column)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_ts",
+     "type": "TIMESTAMP",
+     "desc": "when the extract was taken in the source",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": false
+  },
+  {
+   "name": "sap_makt",
+   "layer": "bronze",
+   "schema": "erp_inv_bronze",
+   "primary_key": [],
+   "columns": [
+    {
+     "name": "MATNR",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "SPRAS",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "MAKTX",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_source_system",
+     "type": "STRING",
+     "desc": "JDE_APAC | JDE_AMER | JDE_EMEA | ORA_INTL | ORA_AMER | SAP_S4",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_date",
+     "type": "DATE",
+     "desc": "business date the extract represents (partition column)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_ts",
+     "type": "TIMESTAMP",
+     "desc": "when the extract was taken in the source",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": false
+  },
+  {
+   "name": "sap_marc",
+   "layer": "bronze",
+   "schema": "erp_inv_bronze",
+   "primary_key": [],
+   "columns": [
+    {
+     "name": "MATNR",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "WERKS",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "XCHPF",
+     "type": "STRING",
+     "desc": "'X' = batch managed",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_source_system",
+     "type": "STRING",
+     "desc": "JDE_APAC | JDE_AMER | JDE_EMEA | ORA_INTL | ORA_AMER | SAP_S4",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_date",
+     "type": "DATE",
+     "desc": "business date the extract represents (partition column)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_ts",
+     "type": "TIMESTAMP",
+     "desc": "when the extract was taken in the source",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": false
+  },
+  {
+   "name": "sap_mard",
+   "layer": "bronze",
+   "schema": "erp_inv_bronze",
+   "primary_key": [],
+   "columns": [
+    {
+     "name": "MATNR",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "WERKS",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "LGORT",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "LABST",
+     "type": "DECIMAL(13,3)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "INSME",
+     "type": "DECIMAL(13,3)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "SPEME",
+     "type": "DECIMAL(13,3)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "UMLME",
+     "type": "DECIMAL(13,3)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "EINME",
+     "type": "DECIMAL(13,3)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "RETME",
+     "type": "DECIMAL(13,3)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "DISKZ",
+     "type": "STRING",
+     "desc": "storage location MRP indicator: '' with plant, '1' separately, '2' excluded",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_source_system",
+     "type": "STRING",
+     "desc": "JDE_APAC | JDE_AMER | JDE_EMEA | ORA_INTL | ORA_AMER | SAP_S4",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_date",
+     "type": "DATE",
+     "desc": "business date the extract represents (partition column)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_ts",
+     "type": "TIMESTAMP",
+     "desc": "when the extract was taken in the source",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "Storage location stock (S/4: compatibility view over MATDOC) \u2014 includes batch totals",
+   "serve": false
+  },
+  {
+   "name": "sap_mchb",
+   "layer": "bronze",
+   "schema": "erp_inv_bronze",
+   "primary_key": [],
+   "columns": [
+    {
+     "name": "MATNR",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "WERKS",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "LGORT",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "CHARG",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "CLABS",
+     "type": "DECIMAL(13,3)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "CINSM",
+     "type": "DECIMAL(13,3)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "CSPEM",
+     "type": "DECIMAL(13,3)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "CUMLM",
+     "type": "DECIMAL(13,3)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "CEINM",
+     "type": "DECIMAL(13,3)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "CRETM",
+     "type": "DECIMAL(13,3)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_source_system",
+     "type": "STRING",
+     "desc": "JDE_APAC | JDE_AMER | JDE_EMEA | ORA_INTL | ORA_AMER | SAP_S4",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_date",
+     "type": "DATE",
+     "desc": "business date the extract represents (partition column)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_ts",
+     "type": "TIMESTAMP",
+     "desc": "when the extract was taken in the source",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": false
+  },
+  {
+   "name": "sap_mch1",
+   "layer": "bronze",
+   "schema": "erp_inv_bronze",
+   "primary_key": [],
+   "columns": [
+    {
+     "name": "MATNR",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "CHARG",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "VFDAT",
+     "type": "DATE",
+     "desc": "shelf-life expiration date",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "HSDAT",
+     "type": "DATE",
+     "desc": "date of manufacture",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_source_system",
+     "type": "STRING",
+     "desc": "JDE_APAC | JDE_AMER | JDE_EMEA | ORA_INTL | ORA_AMER | SAP_S4",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_date",
+     "type": "DATE",
+     "desc": "business date the extract represents (partition column)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_ts",
+     "type": "TIMESTAMP",
+     "desc": "when the extract was taken in the source",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": false
+  },
+  {
+   "name": "sap_msku",
+   "layer": "bronze",
+   "schema": "erp_inv_bronze",
+   "primary_key": [],
+   "columns": [
+    {
+     "name": "MATNR",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "WERKS",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "CHARG",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "SOBKZ",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "KUNNR",
+     "type": "STRING",
+     "desc": "CHAR(10) leading zeros",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "KULAB",
+     "type": "DECIMAL(13,3)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "KUINS",
+     "type": "DECIMAL(13,3)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "KUEIN",
+     "type": "DECIMAL(13,3)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_source_system",
+     "type": "STRING",
+     "desc": "JDE_APAC | JDE_AMER | JDE_EMEA | ORA_INTL | ORA_AMER | SAP_S4",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_date",
+     "type": "DATE",
+     "desc": "business date the extract represents (partition column)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_ts",
+     "type": "TIMESTAMP",
+     "desc": "when the extract was taken in the source",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "Special stock with customer (SOBKZ W = consignment)",
+   "serve": false
+  },
+  {
+   "name": "sap_mbew",
+   "layer": "bronze",
+   "schema": "erp_inv_bronze",
+   "primary_key": [],
+   "columns": [
+    {
+     "name": "MATNR",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "BWKEY",
+     "type": "STRING",
+     "desc": "valuation area = plant",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "BWTAR",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "VPRSV",
+     "type": "STRING",
+     "desc": "S standard, V moving average",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "STPRS",
+     "type": "DECIMAL(11,2)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "VERPR",
+     "type": "DECIMAL(11,2)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "PEINH",
+     "type": "INT",
+     "desc": "price unit",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_source_system",
+     "type": "STRING",
+     "desc": "JDE_APAC | JDE_AMER | JDE_EMEA | ORA_INTL | ORA_AMER | SAP_S4",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_date",
+     "type": "DATE",
+     "desc": "business date the extract represents (partition column)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_ts",
+     "type": "TIMESTAMP",
+     "desc": "when the extract was taken in the source",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": false
+  },
+  {
+   "name": "sap_t001w",
+   "layer": "bronze",
+   "schema": "erp_inv_bronze",
+   "primary_key": [],
+   "columns": [
+    {
+     "name": "WERKS",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "NAME1",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "BWKEY",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "LAND1",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_source_system",
+     "type": "STRING",
+     "desc": "JDE_APAC | JDE_AMER | JDE_EMEA | ORA_INTL | ORA_AMER | SAP_S4",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_date",
+     "type": "DATE",
+     "desc": "business date the extract represents (partition column)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_ts",
+     "type": "TIMESTAMP",
+     "desc": "when the extract was taken in the source",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": false
+  },
+  {
+   "name": "sap_t001k",
+   "layer": "bronze",
+   "schema": "erp_inv_bronze",
+   "primary_key": [],
+   "columns": [
+    {
+     "name": "BWKEY",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "BUKRS",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_source_system",
+     "type": "STRING",
+     "desc": "JDE_APAC | JDE_AMER | JDE_EMEA | ORA_INTL | ORA_AMER | SAP_S4",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_date",
+     "type": "DATE",
+     "desc": "business date the extract represents (partition column)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_ts",
+     "type": "TIMESTAMP",
+     "desc": "when the extract was taken in the source",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": false
+  },
+  {
+   "name": "sap_t001",
+   "layer": "bronze",
+   "schema": "erp_inv_bronze",
+   "primary_key": [],
+   "columns": [
+    {
+     "name": "BUKRS",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "BUTXT",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "WAERS",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_source_system",
+     "type": "STRING",
+     "desc": "JDE_APAC | JDE_AMER | JDE_EMEA | ORA_INTL | ORA_AMER | SAP_S4",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_date",
+     "type": "DATE",
+     "desc": "business date the extract represents (partition column)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_ts",
+     "type": "TIMESTAMP",
+     "desc": "when the extract was taken in the source",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": false
+  },
+  {
+   "name": "sap_kna1",
+   "layer": "bronze",
+   "schema": "erp_inv_bronze",
+   "primary_key": [],
+   "columns": [
+    {
+     "name": "KUNNR",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "NAME1",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "ORT01",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "LAND1",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_source_system",
+     "type": "STRING",
+     "desc": "JDE_APAC | JDE_AMER | JDE_EMEA | ORA_INTL | ORA_AMER | SAP_S4",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_date",
+     "type": "DATE",
+     "desc": "business date the extract represents (partition column)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_ts",
+     "type": "TIMESTAMP",
+     "desc": "when the extract was taken in the source",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": false
+  },
+  {
+   "name": "sap_aufk",
+   "layer": "bronze",
+   "schema": "erp_inv_bronze",
+   "primary_key": [],
+   "columns": [
+    {
+     "name": "AUFNR",
+     "type": "STRING",
+     "desc": "CHAR(12) leading zeros",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "AUTYP",
+     "type": "STRING",
+     "desc": "'10' production order",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "WERKS",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "PHAS1",
+     "type": "STRING",
+     "desc": "'X' released",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "PHAS2",
+     "type": "STRING",
+     "desc": "'X' completed",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "PHAS3",
+     "type": "STRING",
+     "desc": "'X' closed",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "LOEKZ",
+     "type": "STRING",
+     "desc": "'X' deletion flag",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_source_system",
+     "type": "STRING",
+     "desc": "JDE_APAC | JDE_AMER | JDE_EMEA | ORA_INTL | ORA_AMER | SAP_S4",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_date",
+     "type": "DATE",
+     "desc": "business date the extract represents (partition column)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_ts",
+     "type": "TIMESTAMP",
+     "desc": "when the extract was taken in the source",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": false
+  },
+  {
+   "name": "sap_afpo",
+   "layer": "bronze",
+   "schema": "erp_inv_bronze",
+   "primary_key": [],
+   "columns": [
+    {
+     "name": "AUFNR",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "POSNR",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "MATNR",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "PWERK",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "PSMNG",
+     "type": "DECIMAL(13,3)",
+     "desc": "order item quantity",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "WEMNG",
+     "type": "DECIMAL(13,3)",
+     "desc": "goods received",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "PSAMG",
+     "type": "DECIMAL(13,3)",
+     "desc": "scrap quantity",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_source_system",
+     "type": "STRING",
+     "desc": "JDE_APAC | JDE_AMER | JDE_EMEA | ORA_INTL | ORA_AMER | SAP_S4",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_date",
+     "type": "DATE",
+     "desc": "business date the extract represents (partition column)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_extract_ts",
+     "type": "TIMESTAMP",
+     "desc": "when the extract was taken in the source",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": false
+  },
+  {
+   "name": "ref_source_system",
+   "layer": "gold",
+   "schema": "erp_inv_gold",
+   "primary_key": [
+    "source_system"
+   ],
+   "columns": [
+    {
+     "name": "source_system",
+     "type": "STRING",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "source_name",
+     "type": "STRING",
+     "desc": "JD Edwards APAC, JD Edwards Americas 9.0, \u2026",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "platform",
+     "type": "STRING",
+     "desc": "JDE_E1 | ORACLE_EBS | SAP_S4",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "release",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "region",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "qty_decimals",
+     "type": "INT",
+     "desc": "JDE implied quantity decimals (others 0)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "cost_decimals",
+     "type": "INT",
+     "desc": "JDE implied unit-cost decimals (4); others 0",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "max_carry_forward_days",
+     "type": "INT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "sort_order",
+     "type": "INT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": true
+  },
+  {
+   "name": "ref_item_category_map",
+   "layer": "gold",
+   "schema": "erp_inv_gold",
+   "primary_key": [
+    "source_system",
+    "source_attribute",
+    "source_value"
+   ],
+   "columns": [
+    {
+     "name": "source_system",
+     "type": "STRING",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "source_attribute",
+     "type": "STRING",
+     "desc": "IMGLPT | item_type | MTART",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "source_value",
+     "type": "STRING",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "inventory_category",
+     "type": "STRING",
+     "desc": "FG | RM | WIP",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "description",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": true
+  },
+  {
+   "name": "ref_source_status_map",
+   "layer": "gold",
+   "schema": "erp_inv_gold",
+   "primary_key": [
+    "source_system",
+    "code_type",
+    "source_code"
+   ],
+   "columns": [
+    {
+     "name": "source_system",
+     "type": "STRING",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "code_type",
+     "type": "STRING",
+     "desc": "JDE_LOT_STATUS | ORA_MATERIAL_STATUS | SAP_STOCK_COLUMN",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "source_code",
+     "type": "STRING",
+     "desc": "e.g. 'Q', 'Quarantine', 'INSME'",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "stock_status",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "description",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": true
+  },
+  {
+   "name": "ref_nettable_rule",
+   "layer": "gold",
+   "schema": "erp_inv_gold",
+   "primary_key": [
+    "rule_version",
+    "source_system",
+    "holding_type",
+    "stock_status"
+   ],
+   "columns": [
+    {
+     "name": "rule_version",
+     "type": "INT",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "source_system",
+     "type": "STRING",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "holding_type",
+     "type": "STRING",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "stock_status",
+     "type": "STRING",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "is_nettable",
+     "type": "BOOLEAN",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "rationale",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "approved_by",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "approved_at",
+     "type": "TIMESTAMP",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "effective_from",
+     "type": "DATE",
+     "desc": "first snapshot_date this version applies to",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "Every approved rule version (history). Authoritative current rules live in Lakebase erpinv_app.nettable_rule.",
+   "serve": true
+  },
+  {
+   "name": "ref_fx_rate_daily",
+   "layer": "gold",
+   "schema": "erp_inv_gold",
+   "primary_key": [
+    "rate_date",
+    "from_currency"
+   ],
+   "columns": [
+    {
+     "name": "rate_date",
+     "type": "DATE",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "from_currency",
+     "type": "STRING",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "to_currency",
+     "type": "STRING",
+     "desc": "always USD",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "rate",
+     "type": "DECIMAL(18,8)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": false
+  },
+  {
+   "name": "ref_customer_xref",
+   "layer": "gold",
+   "schema": "erp_inv_gold",
+   "primary_key": [
+    "source_system",
+    "source_customer_id"
+   ],
+   "columns": [
+    {
+     "name": "source_system",
+     "type": "STRING",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "source_customer_id",
+     "type": "STRING",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "global_customer_id",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "global_customer_name",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": false
+  },
+  {
+   "name": "ref_item_xref",
+   "layer": "gold",
+   "schema": "erp_inv_gold",
+   "primary_key": [
+    "source_system",
+    "source_item_id"
+   ],
+   "columns": [
+    {
+     "name": "source_system",
+     "type": "STRING",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "source_item_id",
+     "type": "STRING",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "global_item_id",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": false
+  },
+  {
+   "name": "inv_position_daily",
+   "layer": "silver",
+   "schema": "erp_inv_silver",
+   "primary_key": [
+    "snapshot_date",
+    "position_id"
+   ],
+   "columns": [
+    {
+     "name": "snapshot_date",
+     "type": "DATE",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "position_id",
+     "type": "STRING",
+     "desc": "sha2 of the natural slice key",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "source_system",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "platform",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "org_code",
+     "type": "STRING",
+     "desc": "trimmed branch/plant, Oracle organization_code, SAP WERKS",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "location_code",
+     "type": "STRING",
+     "desc": "JDE LILOCN | Oracle subinventory | SAP LGORT | consignment location",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "source_item_id",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "item_key",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "lot_number",
+     "type": "STRING",
+     "desc": "'' when not lot controlled",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "lot_expiry_date",
+     "type": "DATE",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "holding_type",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "source_customer_id",
+     "type": "STRING",
+     "desc": "null for INTERNAL",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "customer_key",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "inventory_category",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "stock_status",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "source_status_code",
+     "type": "STRING",
+     "desc": "raw code that produced the status (lot status, status_code, SAP column)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "qty",
+     "type": "DECIMAL(18,4)",
+     "desc": "primary UOM, decoded",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "uom",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "unit_cost_local",
+     "type": "DECIMAL(18,6)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "currency_code",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "fx_rate_to_usd",
+     "type": "DECIMAL(18,8)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "value_usd",
+     "type": "DECIMAL(18,2)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "effective_extract_date",
+     "type": "DATE",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "is_carried_forward",
+     "type": "BOOLEAN",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "Atomic conformed snapshot: one row per quantity slice (org \u00d7 location \u00d7 item \u00d7 lot \u00d7 status \u00d7 customer)",
+   "serve": false
+  },
+  {
+   "name": "dim_org",
+   "layer": "silver",
+   "schema": "erp_inv_silver",
+   "primary_key": [
+    "org_key"
+   ],
+   "columns": [
+    {
+     "name": "org_key",
+     "type": "STRING",
+     "desc": "'<SRC>|<org_code>'",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "source_system",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "org_code",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "org_name",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "org_type",
+     "type": "STRING",
+     "desc": "PLANT | DC | CONSIGNMENT",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "currency_code",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "country",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": false
+  },
+  {
+   "name": "dim_erp_source",
+   "layer": "gold",
+   "schema": "erp_inv_gold",
+   "primary_key": [
+    "source_system"
+   ],
+   "columns": [
+    {
+     "name": "source_system",
+     "type": "STRING",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "source_name",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "platform",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "release",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "region",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "org_count",
+     "type": "INT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "latest_extract_date",
+     "type": "DATE",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "sort_order",
+     "type": "INT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "View over ref_source_system + latest effective extract date",
+   "serve": true
+  },
+  {
+   "name": "dim_item",
+   "layer": "gold",
+   "schema": "erp_inv_gold",
+   "primary_key": [
+    "item_key"
+   ],
+   "columns": [
+    {
+     "name": "item_key",
+     "type": "STRING",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "source_system",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "source_item_id",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "item_number",
+     "type": "STRING",
+     "desc": "JDE IMLITM, Oracle segment1, SAP MATNR without zeros",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "item_description",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "inventory_category",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "source_category_attribute",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "source_category_value",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "franchise",
+     "type": "STRING",
+     "desc": "Knee | Hip | Extremities | Trauma | Spine | Instruments | Raw materials | Packaging",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "uom",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "is_lot_controlled",
+     "type": "BOOLEAN",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "global_item_id",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": true
+  },
+  {
+   "name": "dim_customer",
+   "layer": "gold",
+   "schema": "erp_inv_gold",
+   "primary_key": [
+    "customer_key"
+   ],
+   "columns": [
+    {
+     "name": "customer_key",
+     "type": "STRING",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "source_system",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "source_customer_id",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "customer_name",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "city",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "country",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "customer_type",
+     "type": "STRING",
+     "desc": "HOSPITAL | ASC | DISTRIBUTOR | INTERNAL | UNRESOLVED",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "global_customer_id",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "global_customer_name",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": true
+  },
+  {
+   "name": "dim_stock_status",
+   "layer": "gold",
+   "schema": "erp_inv_gold",
+   "primary_key": [
+    "stock_status"
+   ],
+   "columns": [
+    {
+     "name": "stock_status",
+     "type": "STRING",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "precedence",
+     "type": "INT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "label",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "fact_column",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": true
+  },
+  {
+   "name": "dim_date",
+   "layer": "gold",
+   "schema": "erp_inv_gold",
+   "primary_key": [
+    "date"
+   ],
+   "columns": [
+    {
+     "name": "date",
+     "type": "DATE",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "year",
+     "type": "INT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "quarter",
+     "type": "INT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "month",
+     "type": "INT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "week_of_year",
+     "type": "INT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "day_of_week",
+     "type": "INT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "is_month_end",
+     "type": "BOOLEAN",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": false
+  },
+  {
+   "name": "fact_inventory_snapshot_daily",
+   "layer": "gold",
+   "schema": "erp_inv_gold",
+   "primary_key": [
+    "snapshot_date",
+    "source_system",
+    "customer_key",
+    "item_key",
+    "inventory_category"
+   ],
+   "columns": [
+    {
+     "name": "snapshot_date",
+     "type": "DATE",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "source_system",
+     "type": "STRING",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "customer_key",
+     "type": "STRING",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "item_key",
+     "type": "STRING",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "inventory_category",
+     "type": "STRING",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "holding_type",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "global_customer_id",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "global_item_id",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "uom",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "on_hand_qty",
+     "type": "DECIMAL(18,4)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "nettable_qty",
+     "type": "DECIMAL(18,4)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "non_nettable_qty",
+     "type": "DECIMAL(18,4)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "available_qty",
+     "type": "DECIMAL(18,4)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "non_nettable_location_qty",
+     "type": "DECIMAL(18,4)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "quality_inspection_qty",
+     "type": "DECIMAL(18,4)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "hold_qty",
+     "type": "DECIMAL(18,4)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "blocked_qty",
+     "type": "DECIMAL(18,4)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "expired_qty",
+     "type": "DECIMAL(18,4)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "restricted_qty",
+     "type": "DECIMAL(18,4)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "returns_qty",
+     "type": "DECIMAL(18,4)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "in_transit_qty",
+     "type": "DECIMAL(18,4)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "wip_in_process_qty",
+     "type": "DECIMAL(18,4)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "expiring_30d_qty",
+     "type": "DECIMAL(18,4)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "on_hand_value_usd",
+     "type": "DECIMAL(18,2)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "nettable_value_usd",
+     "type": "DECIMAL(18,2)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "non_nettable_value_usd",
+     "type": "DECIMAL(18,2)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "lot_count",
+     "type": "INT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "position_count",
+     "type": "INT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "rule_version",
+     "type": "INT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "effective_extract_date",
+     "type": "DATE",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "is_carried_forward",
+     "type": "BOOLEAN",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "run_id",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "_loaded_at",
+     "type": "TIMESTAMP",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "Daily periodic snapshot at Customer \u00d7 Item (\u00d7 ERP \u00d7 category). Semi-additive over time.",
+   "serve": true
+  },
+  {
+   "name": "agg_inventory_daily",
+   "layer": "gold",
+   "schema": "erp_inv_gold",
+   "primary_key": [
+    "snapshot_date",
+    "source_system",
+    "inventory_category",
+    "holding_type"
+   ],
+   "columns": [
+    {
+     "name": "snapshot_date",
+     "type": "DATE",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "source_system",
+     "type": "STRING",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "inventory_category",
+     "type": "STRING",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "holding_type",
+     "type": "STRING",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "row_count",
+     "type": "BIGINT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "customer_count",
+     "type": "BIGINT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "item_count",
+     "type": "BIGINT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "on_hand_qty",
+     "type": "DECIMAL(18,4)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "nettable_qty",
+     "type": "DECIMAL(18,4)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "non_nettable_qty",
+     "type": "DECIMAL(18,4)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "available_qty",
+     "type": "DECIMAL(18,4)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "non_nettable_location_qty",
+     "type": "DECIMAL(18,4)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "quality_inspection_qty",
+     "type": "DECIMAL(18,4)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "hold_qty",
+     "type": "DECIMAL(18,4)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "blocked_qty",
+     "type": "DECIMAL(18,4)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "expired_qty",
+     "type": "DECIMAL(18,4)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "restricted_qty",
+     "type": "DECIMAL(18,4)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "returns_qty",
+     "type": "DECIMAL(18,4)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "in_transit_qty",
+     "type": "DECIMAL(18,4)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "wip_in_process_qty",
+     "type": "DECIMAL(18,4)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "expiring_30d_qty",
+     "type": "DECIMAL(18,4)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "on_hand_value_usd",
+     "type": "DECIMAL(18,2)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "nettable_value_usd",
+     "type": "DECIMAL(18,2)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "non_nettable_value_usd",
+     "type": "DECIMAL(18,2)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "is_carried_forward",
+     "type": "BOOLEAN",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "Daily rollup of the fact for trends/KPIs (same measures as the fact minus lot/position counts)",
+   "serve": true
+  },
+  {
+   "name": "inv_position_latest",
+   "layer": "gold",
+   "schema": "erp_inv_gold",
+   "primary_key": [
+    "position_id"
+   ],
+   "columns": [
+    {
+     "name": "snapshot_date",
+     "type": "DATE",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "position_id",
+     "type": "STRING",
+     "desc": "sha2 of the natural slice key",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "source_system",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "platform",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "org_code",
+     "type": "STRING",
+     "desc": "trimmed branch/plant, Oracle organization_code, SAP WERKS",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "location_code",
+     "type": "STRING",
+     "desc": "JDE LILOCN | Oracle subinventory | SAP LGORT | consignment location",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "source_item_id",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "item_key",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "lot_number",
+     "type": "STRING",
+     "desc": "'' when not lot controlled",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "lot_expiry_date",
+     "type": "DATE",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "holding_type",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "source_customer_id",
+     "type": "STRING",
+     "desc": "null for INTERNAL",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "customer_key",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "inventory_category",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "stock_status",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "source_status_code",
+     "type": "STRING",
+     "desc": "raw code that produced the status (lot status, status_code, SAP column)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "qty",
+     "type": "DECIMAL(18,4)",
+     "desc": "primary UOM, decoded",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "uom",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "unit_cost_local",
+     "type": "DECIMAL(18,6)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "currency_code",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "fx_rate_to_usd",
+     "type": "DECIMAL(18,8)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "value_usd",
+     "type": "DECIMAL(18,2)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "effective_extract_date",
+     "type": "DATE",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "is_carried_forward",
+     "type": "BOOLEAN",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "Latest snapshot_date's atomic positions (lot drill-down + exact rule-impact preview)",
+   "serve": true
+  },
+  {
+   "name": "snapshot_load_audit",
+   "layer": "gold",
+   "schema": "erp_inv_gold",
+   "primary_key": [
+    "snapshot_date",
+    "source_system"
+   ],
+   "columns": [
+    {
+     "name": "snapshot_date",
+     "type": "DATE",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "source_system",
+     "type": "STRING",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "effective_extract_date",
+     "type": "DATE",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "status",
+     "type": "STRING",
+     "desc": "OK | CARRIED_FORWARD | MISSING",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "bronze_rows",
+     "type": "BIGINT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "position_rows",
+     "type": "BIGINT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "fact_rows",
+     "type": "BIGINT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "on_hand_qty",
+     "type": "DECIMAL(18,4)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "nettable_qty",
+     "type": "DECIMAL(18,4)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "on_hand_value_usd",
+     "type": "DECIMAL(18,2)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "rule_version",
+     "type": "INT",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "run_id",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "loaded_at",
+     "type": "TIMESTAMP",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": true
+  },
+  {
+   "name": "dq_check_result",
+   "layer": "gold",
+   "schema": "erp_inv_gold",
+   "primary_key": [
+    "snapshot_date",
+    "source_system",
+    "check_name"
+   ],
+   "columns": [
+    {
+     "name": "snapshot_date",
+     "type": "DATE",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "source_system",
+     "type": "STRING",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "check_name",
+     "type": "STRING",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "severity",
+     "type": "STRING",
+     "desc": "FAIL | WARN | INFO",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "status",
+     "type": "STRING",
+     "desc": "PASS | WARN | FAIL",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "observed_value",
+     "type": "DECIMAL(18,4)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "expected_value",
+     "type": "DECIMAL(18,4)",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "detail",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "run_id",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": true
+  },
+  {
+   "name": "app_settings",
+   "layer": "gold",
+   "schema": "erp_inv_gold",
+   "primary_key": [
+    "key"
+   ],
+   "columns": [
+    {
+     "name": "key",
+     "type": "STRING",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "value",
+     "type": "STRING",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "updated_at",
+     "type": "TIMESTAMP",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "Ids recorded by the setup job (job ids, pipeline ids, Lakebase names) for the app's Where-it-runs panel",
+   "serve": false
+  },
+  {
+   "name": "nettable_rule",
+   "layer": "lakebase",
+   "schema": "erpinv_app",
+   "primary_key": [
+    "source_system",
+    "holding_type",
+    "stock_status"
+   ],
+   "columns": [
+    {
+     "name": "source_system",
+     "type": "text",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "holding_type",
+     "type": "text",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "stock_status",
+     "type": "text",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "is_nettable",
+     "type": "boolean",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "rationale",
+     "type": "text",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "rule_version",
+     "type": "integer",
+     "desc": "version in which this row last changed",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "updated_by",
+     "type": "text",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "updated_at",
+     "type": "timestamptz",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": false
+  },
+  {
+   "name": "rule_version",
+   "layer": "lakebase",
+   "schema": "erpinv_app",
+   "primary_key": [
+    "rule_version"
+   ],
+   "columns": [
+    {
+     "name": "rule_version",
+     "type": "integer",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "approved_by",
+     "type": "text",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "approved_at",
+     "type": "timestamptz",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "request_id",
+     "type": "bigint",
+     "desc": "null for the seeded version 1",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "summary",
+     "type": "text",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": false
+  },
+  {
+   "name": "rule_change_request",
+   "layer": "lakebase",
+   "schema": "erpinv_app",
+   "primary_key": [
+    "request_id"
+   ],
+   "columns": [
+    {
+     "name": "request_id",
+     "type": "bigserial",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "source_system",
+     "type": "text",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "holding_type",
+     "type": "text",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "stock_status",
+     "type": "text",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "proposed_is_nettable",
+     "type": "boolean",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "current_is_nettable",
+     "type": "boolean",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "base_rule_version",
+     "type": "integer",
+     "desc": "rule version the proposal was made against (drift \u21d2 409 STALE)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "reason",
+     "type": "text",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "status",
+     "type": "text",
+     "desc": "PENDING | APPROVED | REJECTED | STALE | WITHDRAWN",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "requested_by",
+     "type": "text",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "requested_at",
+     "type": "timestamptz",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "decided_by",
+     "type": "text",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "decided_at",
+     "type": "timestamptz",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "decision_comment",
+     "type": "text",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "impact_json",
+     "type": "jsonb",
+     "desc": "preview at request time (latest snapshot)",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "resulting_rule_version",
+     "type": "integer",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": false
+  },
+  {
+   "name": "app_admin",
+   "layer": "lakebase",
+   "schema": "erpinv_app",
+   "primary_key": [
+    "email"
+   ],
+   "columns": [
+    {
+     "name": "email",
+     "type": "text",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "granted_by",
+     "type": "text",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "granted_at",
+     "type": "timestamptz",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "reason",
+     "type": "text",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "revoked_by",
+     "type": "text",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "revoked_at",
+     "type": "timestamptz",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "revoke_reason",
+     "type": "text",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": false
+  },
+  {
+   "name": "audit_event",
+   "layer": "lakebase",
+   "schema": "erpinv_app",
+   "primary_key": [
+    "event_id"
+   ],
+   "columns": [
+    {
+     "name": "event_id",
+     "type": "bigserial",
+     "desc": "",
+     "pk": true,
+     "fk": null
+    },
+    {
+     "name": "event_ts",
+     "type": "timestamptz",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "actor",
+     "type": "text",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "action",
+     "type": "text",
+     "desc": "rule.request | rule.approve | rule.reject | admin.grant | admin.revoke | snapshot.refresh",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "target",
+     "type": "text",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    },
+    {
+     "name": "detail",
+     "type": "jsonb",
+     "desc": "",
+     "pk": false,
+     "fk": null
+    }
+   ],
+   "desc": "",
+   "serve": false
+  }
+ ],
+ "relationships": [
+  {
+   "from_table": "fact_inventory_snapshot_daily",
+   "from_columns": [
+    "item_key"
+   ],
+   "to_table": "dim_item",
+   "to_columns": [
+    "item_key"
+   ],
+   "label": "item"
+  },
+  {
+   "from_table": "fact_inventory_snapshot_daily",
+   "from_columns": [
+    "customer_key"
+   ],
+   "to_table": "dim_customer",
+   "to_columns": [
+    "customer_key"
+   ],
+   "label": "customer"
+  },
+  {
+   "from_table": "fact_inventory_snapshot_daily",
+   "from_columns": [
+    "source_system"
+   ],
+   "to_table": "dim_erp_source",
+   "to_columns": [
+    "source_system"
+   ],
+   "label": "ERP"
+  },
+  {
+   "from_table": "fact_inventory_snapshot_daily",
+   "from_columns": [
+    "snapshot_date"
+   ],
+   "to_table": "dim_date",
+   "to_columns": [
+    "date"
+   ],
+   "label": "snapshot date"
+  },
+  {
+   "from_table": "agg_inventory_daily",
+   "from_columns": [
+    "source_system"
+   ],
+   "to_table": "dim_erp_source",
+   "to_columns": [
+    "source_system"
+   ],
+   "label": "ERP"
+  },
+  {
+   "from_table": "inv_position_daily",
+   "from_columns": [
+    "item_key"
+   ],
+   "to_table": "dim_item",
+   "to_columns": [
+    "item_key"
+   ],
+   "label": "item"
+  },
+  {
+   "from_table": "inv_position_daily",
+   "from_columns": [
+    "customer_key"
+   ],
+   "to_table": "dim_customer",
+   "to_columns": [
+    "customer_key"
+   ],
+   "label": "customer"
+  },
+  {
+   "from_table": "inv_position_daily",
+   "from_columns": [
+    "stock_status"
+   ],
+   "to_table": "dim_stock_status",
+   "to_columns": [
+    "stock_status"
+   ],
+   "label": "status"
+  },
+  {
+   "from_table": "inv_position_latest",
+   "from_columns": [
+    "item_key"
+   ],
+   "to_table": "dim_item",
+   "to_columns": [
+    "item_key"
+   ],
+   "label": "item"
+  },
+  {
+   "from_table": "dim_item",
+   "from_columns": [
+    "source_system"
+   ],
+   "to_table": "ref_source_system",
+   "to_columns": [
+    "source_system"
+   ],
+   "label": "source"
+  },
+  {
+   "from_table": "dim_customer",
+   "from_columns": [
+    "source_system"
+   ],
+   "to_table": "ref_source_system",
+   "to_columns": [
+    "source_system"
+   ],
+   "label": "source"
+  },
+  {
+   "from_table": "dim_org",
+   "from_columns": [
+    "source_system"
+   ],
+   "to_table": "ref_source_system",
+   "to_columns": [
+    "source_system"
+   ],
+   "label": "source"
+  },
+  {
+   "from_table": "ref_item_category_map",
+   "from_columns": [
+    "source_system"
+   ],
+   "to_table": "ref_source_system",
+   "to_columns": [
+    "source_system"
+   ],
+   "label": "source"
+  },
+  {
+   "from_table": "ref_source_status_map",
+   "from_columns": [
+    "stock_status"
+   ],
+   "to_table": "dim_stock_status",
+   "to_columns": [
+    "stock_status"
+   ],
+   "label": "status"
+  },
+  {
+   "from_table": "ref_nettable_rule",
+   "from_columns": [
+    "stock_status"
+   ],
+   "to_table": "dim_stock_status",
+   "to_columns": [
+    "stock_status"
+   ],
+   "label": "status"
+  },
+  {
+   "from_table": "snapshot_load_audit",
+   "from_columns": [
+    "source_system"
+   ],
+   "to_table": "dim_erp_source",
+   "to_columns": [
+    "source_system"
+   ],
+   "label": "ERP"
+  },
+  {
+   "from_table": "dq_check_result",
+   "from_columns": [
+    "snapshot_date",
+    "source_system"
+   ],
+   "to_table": "snapshot_load_audit",
+   "to_columns": [
+    "snapshot_date",
+    "source_system"
+   ],
+   "label": "load"
+  },
+  {
+   "from_table": "rule_change_request",
+   "from_columns": [
+    "source_system",
+    "holding_type",
+    "stock_status"
+   ],
+   "to_table": "nettable_rule",
+   "to_columns": [
+    "source_system",
+    "holding_type",
+    "stock_status"
+   ],
+   "label": "proposes"
+  },
+  {
+   "from_table": "rule_change_request",
+   "from_columns": [
+    "resulting_rule_version"
+   ],
+   "to_table": "rule_version",
+   "to_columns": [
+    "rule_version"
+   ],
+   "label": "produced"
+  },
+  {
+   "from_table": "jde_f41021",
+   "from_columns": [
+    "LIITM"
+   ],
+   "to_table": "jde_f4101",
+   "to_columns": [
+    "IMITM"
+   ],
+   "label": "short item"
+  },
+  {
+   "from_table": "jde_f4108",
+   "from_columns": [
+    "IOITM"
+   ],
+   "to_table": "jde_f4101",
+   "to_columns": [
+    "IMITM"
+   ],
+   "label": "short item"
+  },
+  {
+   "from_table": "ora_mtl_onhand_quantities_detail",
+   "from_columns": [
+    "inventory_item_id",
+    "organization_id"
+   ],
+   "to_table": "ora_mtl_system_items_b",
+   "to_columns": [
+    "inventory_item_id",
+    "organization_id"
+   ],
+   "label": "item"
+  },
+  {
+   "from_table": "sap_mchb",
+   "from_columns": [
+    "MATNR",
+    "WERKS",
+    "LGORT"
+   ],
+   "to_table": "sap_mard",
+   "to_columns": [
+    "MATNR",
+    "WERKS",
+    "LGORT"
+   ],
+   "label": "batch of"
+  },
+  {
+   "from_table": "sap_afpo",
+   "from_columns": [
+    "AUFNR"
+   ],
+   "to_table": "sap_aufk",
+   "to_columns": [
+    "AUFNR"
+   ],
+   "label": "order"
+  }
+ ],
+ "architecture": {
+  "nodes": [
+   {
+    "id": "jde_e1",
+    "label": "JD Edwards E1",
+    "sub": "JDE APAC \u00b7 JDE AMER \u00b7 JDE EMEA",
+    "kind": "external",
+    "zone": "outside",
+    "col": 0,
+    "row": 0,
+    "summary": "Three JDE E1 instances; per-instance decimals live in ref_source_system.",
+    "facts": [
+     {
+      "label": "Write-back",
+      "value": "never"
+     }
+    ],
+    "targets": [
+     "jde_f41021",
+     "jde_f4108",
+     "jde_f4101",
+     "jde_f4105",
+     "jde_f0006",
+     "jde_f0010",
+     "jde_f0101",
+     "jde_f0116",
+     "jde_f0005_lot_status",
+     "jde_f4801"
+    ]
+   },
+   {
+    "id": "oracle_ebs",
+    "label": "Oracle EBS",
+    "sub": "Oracle INTL \u00b7 Oracle Americas",
+    "kind": "external",
+    "zone": "outside",
+    "col": 0,
+    "row": 1,
+    "summary": "Two R12.2 instances; lot status overrides the subinventory status.",
+    "facts": [
+     {
+      "label": "Write-back",
+      "value": "never"
+     }
+    ],
+    "targets": [
+     "ora_mtl_onhand_quantities_detail",
+     "ora_mtl_secondary_inventories",
+     "ora_mtl_material_statuses_b",
+     "ora_mtl_lot_numbers",
+     "ora_mtl_system_items_b",
+     "ora_cst_item_costs",
+     "ora_org_organization_definitions",
+     "ora_gl_ledgers",
+     "ora_hz_cust_accounts",
+     "ora_hz_parties",
+     "ora_wip_discrete_jobs"
+    ]
+   },
+   {
+    "id": "sap_s4",
+    "label": "SAP S/4HANA",
+    "sub": "SAP S4 2023",
+    "kind": "external",
+    "zone": "outside",
+    "col": 0,
+    "row": 2,
+    "summary": "Batch-managed stock from MCHB, otherwise MARD (never both).",
+    "facts": [
+     {
+      "label": "Write-back",
+      "value": "never"
+     }
+    ],
+    "targets": [
+     "sap_mara",
+     "sap_makt",
+     "sap_marc",
+     "sap_mard",
+     "sap_mchb",
+     "sap_mch1",
+     "sap_msku",
+     "sap_mbew",
+     "sap_t001w",
+     "sap_t001k",
+     "sap_t001",
+     "sap_kna1",
+     "sap_aufk",
+     "sap_afpo"
+    ]
+   },
+   {
+    "id": "bronze",
+    "label": "Bronze",
+    "sub": "erp_inv_bronze",
+    "kind": "layer",
+    "zone": "inside",
+    "col": 1,
+    "row": 0,
+    "lane": "bronze",
+    "products": [
+     "unity-catalog",
+     "delta-lake"
+    ],
+    "summary": "Extracts as the ERP stores them."
+   },
+   {
+    "id": "silver",
+    "label": "Silver",
+    "sub": "erp_inv_silver",
+    "kind": "layer",
+    "zone": "inside",
+    "col": 2,
+    "row": 0,
+    "lane": "silver",
+    "products": [
+     "unity-catalog",
+     "delta-lake"
+    ],
+    "summary": "Conformed atomic positions."
+   },
+   {
+    "id": "gold",
+    "label": "Gold",
+    "sub": "erp_inv_gold",
+    "kind": "layer",
+    "zone": "inside",
+    "col": 3,
+    "row": 0,
+    "lane": "gold",
+    "products": [
+     "unity-catalog",
+     "delta-lake"
+    ],
+    "summary": "Snapshot fact, dims, reference, DQ."
+   },
+   {
+    "id": "lakebase_app",
+    "label": "Lakebase app",
+    "sub": "erpinv_app",
+    "kind": "store",
+    "zone": "inside",
+    "col": 4,
+    "row": 1,
+    "lane": "lakebase",
+    "products": [
+     "lakebase"
+    ],
+    "summary": "Governed rules, requests, admins, audit."
+   },
+   {
+    "id": "app",
+    "label": "Inventory Snapshot app",
+    "sub": "Databricks Apps",
+    "kind": "consumer",
+    "zone": "inside",
+    "col": 4,
+    "row": 0,
+    "products": [
+     "databricks-apps"
+    ],
+    "summary": "Reads serving \u2192 warehouse \u2192 snapshot."
+   }
+  ],
+  "edges": [
+   {
+    "from": "jde_e1",
+    "to": "bronze",
+    "label": "daily extract",
+    "kind": "read"
+   },
+   {
+    "from": "oracle_ebs",
+    "to": "bronze",
+    "label": "daily extract",
+    "kind": "read"
+   },
+   {
+    "from": "sap_s4",
+    "to": "bronze",
+    "label": "daily extract",
+    "kind": "read"
+   },
+   {
+    "from": "bronze",
+    "to": "silver",
+    "label": "conform",
+    "kind": "flow"
+   },
+   {
+    "from": "silver",
+    "to": "gold",
+    "label": "snapshot",
+    "kind": "flow"
+   },
+   {
+    "from": "gold",
+    "to": "app",
+    "label": "synced tables",
+    "kind": "publish"
+   },
+   {
+    "from": "app",
+    "to": "lakebase_app",
+    "label": "propose \u00b7 approve",
+    "kind": "write"
+   },
+   {
+    "from": "lakebase_app",
+    "to": "gold",
+    "label": "rules_sync",
+    "kind": "flow"
+   }
+  ]
+ }
+}

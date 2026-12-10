@@ -1,0 +1,173 @@
+{
+  "bronze_rows": {
+    "extract_manifest": 5930,
+    "jde_f0005_lot_status": 1614,
+    "jde_f0006": 15046,
+    "jde_f0010": 808,
+    "jde_f0101": 15314,
+    "jde_f0116": 14238,
+    "jde_f4101": 57340,
+    "jde_f41021": 879175,
+    "jde_f4105": 279659,
+    "jde_f4108": 837737,
+    "jde_f4801": 13594,
+    "ora_cst_item_costs": 225090,
+    "ora_gl_ledgers": 540,
+    "ora_hz_cust_accounts": 13050,
+    "ora_hz_parties": 13050,
+    "ora_mtl_lot_numbers": 852274,
+    "ora_mtl_material_statuses_b": 720,
+    "ora_mtl_onhand_quantities_detail": 1050991,
+    "ora_mtl_secondary_inventories": 16380,
+    "ora_mtl_system_items_b": 172800,
+    "ora_org_organization_definitions": 630,
+    "ora_wip_discrete_jobs": 13630,
+    "sap_afpo": 7587,
+    "sap_aufk": 7587,
+    "sap_kna1": 6750,
+    "sap_makt": 35640,
+    "sap_mara": 27000,
+    "sap_marc": 108000,
+    "sap_mard": 114517,
+    "sap_mbew": 108000,
+    "sap_mch1": 457265,
+    "sap_mchb": 122041,
+    "sap_msku": 335224,
+    "sap_t001": 360,
+    "sap_t001k": 360,
+    "sap_t001w": 360
+  },
+  "fact_totals_2026_12_09": {
+    "JDE_AMER|FG": {
+      "nettable_qty_milli": 22373000,
+      "nettable_value_cents": 2107440781,
+      "on_hand_qty_milli": 23612000,
+      "on_hand_value_cents": 2199810079,
+      "rows": 1834
+    },
+    "JDE_AMER|RM": {
+      "nettable_qty_milli": 97605000,
+      "nettable_value_cents": 219404037,
+      "on_hand_qty_milli": 101898000,
+      "on_hand_value_cents": 229428875,
+      "rows": 60
+    },
+    "JDE_AMER|WIP": {
+      "nettable_qty_milli": 4858000,
+      "nettable_value_cents": 173353085,
+      "on_hand_qty_milli": 7964000,
+      "on_hand_value_cents": 366427087,
+      "rows": 70
+    },
+    "JDE_APAC|FG": {
+      "nettable_qty_milli": 27662000,
+      "nettable_value_cents": 2168368153,
+      "on_hand_qty_milli": 28799000,
+      "on_hand_value_cents": 2249347580,
+      "rows": 1153
+    },
+    "JDE_APAC|RM": {
+      "nettable_qty_milli": 200961000,
+      "nettable_value_cents": 437118344,
+      "on_hand_qty_milli": 214676000,
+      "on_hand_value_cents": 481819610,
+      "rows": 54
+    },
+    "JDE_APAC|WIP": {
+      "nettable_qty_milli": 7161000,
+      "nettable_value_cents": 310103266,
+      "on_hand_qty_milli": 10658000,
+      "on_hand_value_cents": 531565053,
+      "rows": 57
+    },
+    "JDE_EMEA|FG": {
+      "nettable_qty_milli": 17039000,
+      "nettable_value_cents": 1270314674,
+      "on_hand_qty_milli": 18072000,
+      "on_hand_value_cents": 1326305595,
+      "rows": 972
+    },
+    "JDE_EMEA|RM": {
+      "nettable_qty_milli": 71480030,
+      "nettable_value_cents": 196896423,
+      "on_hand_qty_milli": 74102070,
+      "on_hand_value_cents": 212440682,
+      "rows": 39
+    },
+    "JDE_EMEA|WIP": {
+      "nettable_qty_milli": 4788000,
+      "nettable_value_cents": 196603832,
+      "on_hand_qty_milli": 6114000,
+      "on_hand_value_cents": 284661704,
+      "rows": 37
+    },
+    "ORA_AMER|FG": {
+      "nettable_qty_milli": 39467000,
+      "nettable_value_cents": 3268463593,
+      "on_hand_qty_milli": 41641000,
+      "on_hand_value_cents": 3412985358,
+      "rows": 2384
+    },
+    "ORA_AMER|RM": {
+      "nettable_qty_milli": 171182382,
+      "nettable_value_cents": 433388318,
+      "on_hand_qty_milli": 183760004,
+      "on_hand_value_cents": 467341576,
+      "rows": 79
+    },
+    "ORA_AMER|WIP": {
+      "nettable_qty_milli": 8837000,
+      "nettable_value_cents": 272990576,
+      "on_hand_qty_milli": 13768000,
+      "on_hand_value_cents": 581699664,
+      "rows": 87
+    },
+    "ORA_INTL|FG": {
+      "nettable_qty_milli": 34513000,
+      "nettable_value_cents": 2706175885,
+      "on_hand_qty_milli": 35688000,
+      "on_hand_value_cents": 2809454026,
+      "rows": 1501
+    },
+    "ORA_INTL|RM": {
+      "nettable_qty_milli": 146587633,
+      "nettable_value_cents": 318847736,
+      "on_hand_qty_milli": 160917534,
+      "on_hand_value_cents": 336799760,
+      "rows": 59
+    },
+    "ORA_INTL|WIP": {
+      "nettable_qty_milli": 9327000,
+      "nettable_value_cents": 343293756,
+      "on_hand_qty_milli": 12647000,
+      "on_hand_value_cents": 491537004,
+      "rows": 65
+    },
+    "SAP_S4|FG": {
+      "nettable_qty_milli": 39139000,
+      "nettable_value_cents": 3298035279,
+      "on_hand_qty_milli": 41381000,
+      "on_hand_value_cents": 3439721545,
+      "rows": 2018
+    },
+    "SAP_S4|RM": {
+      "nettable_qty_milli": 177092778,
+      "nettable_value_cents": 506613354,
+      "on_hand_qty_milli": 195813956,
+      "on_hand_value_cents": 561865187,
+      "rows": 75
+    },
+    "SAP_S4|WIP": {
+      "nettable_qty_milli": 10840000,
+      "nettable_value_cents": 438513773,
+      "on_hand_qty_milli": 15132000,
+      "on_hand_value_cents": 740795649,
+      "rows": 84
+    }
+  },
+  "seed": 20261209,
+  "window": [
+    "2026-09-11",
+    "2026-12-09"
+  ]
+}

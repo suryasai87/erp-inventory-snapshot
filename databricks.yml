@@ -1,0 +1,78 @@
+# =============================================================================
+# erp-inventory-snapshot — Declarative Automation Bundle (portable to any workspace)
+#
+#   Lakebase  ${var.lakebase_project}   (created by target dev) branch production: serving schema erp_inv_serving (synced gold)
+#                                        + app schema erpinv_app (governed nettable rules, admins, audit)
+#   jobs      ${var.app_name}-setup      history landing → reference → conform → snapshot → DQ → verify
+#                                        → metric view ∥ Lakebase (app schema, synced tables, grants)  (resources/jobs.yml)
+#             ${var.app_name}-daily      land today's extracts → rules sync → conform → snapshot → DQ → serve
+#   app       ${var.app_name}            FastAPI + React monolith (resources/app.yml)
+#
+#   scripts/deploy.sh [-t dev|ci] [-p profile] [--code-only]
+# =============================================================================
+bundle:
+  name: erp_inventory_snapshot
+
+include:
+  - resources/*.yml
+
+sync:
+  exclude:
+    - frontend/node_modules/**
+    - "**/__pycache__/**"
+    - "**/.pytest_cache/**"
+    - docs/research/**
+
+variables:
+  catalog:
+    description: Unity Catalog catalog (must exist; the setup job creates the schemas inside it)
+  bronze_schema:
+    default: erp_inv_bronze
+  silver_schema:
+    default: erp_inv_silver
+  gold_schema:
+    default: erp_inv_gold
+  serving_schema:
+    description: UC schema for the Lakebase synced-table entries (Postgres schema of the same name)
+    default: erp_inv_serving
+  warehouse_id:
+    description: SQL warehouse (metric view, app warehouse tier)
+  lakebase_project:
+    default: erp-inventory-snapshot
+  app_name:
+    default: erp-inventory-snapshot
+  platform_admins:
+    description: OPTIONAL extra bootstrap admins (comma-separated). The deployer is always an admin; more are granted in the app.
+    default: ""
+  history_start:
+    description: First snapshot date installed by the setup job
+    default: "2026-09-11"
+  history_end:
+    description: Last snapshot date installed by the setup job (planted stories are calibrated to this window)
+    default: "2026-12-09"
+  require_second_approver:
+    description: '"true" = a rule change must be approved by an admin other than the requester'
+    default: "false"
+  daily_pause_status:
+    description: UNPAUSED runs the daily snapshot at 06:00 UTC
+    default: UNPAUSED
+
+targets:
+  # Any workspace: databricks bundle deploy -t dev -p <profile> --var catalog=<catalog> --var warehouse_id=<id>
+  # (or scripts/deploy.sh -t dev -p <profile> after setting the two variables in this target).
+  dev:
+    default: true
+    mode: production
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/dev
+    # this target creates its own Lakebase project; to share an existing one, drop this block and set lakebase_project
+    resources:
+      postgres_projects:
+        erpinv_lakebase:
+          project_id: ${var.lakebase_project}
+          display_name: "Multi-ERP Inventory Snapshot"
+          pg_version: 17
+          default_endpoint_settings:
+            autoscaling_limit_min_cu: 0.5
+            autoscaling_limit_max_cu: 4
+            suspend_timeout_duration: 600s

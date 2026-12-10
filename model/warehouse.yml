@@ -1,0 +1,403 @@
+# Silver / gold / reference contract (UC) + Lakebase app schema.
+# serve: true  ⇒ Lakebase synced table in Postgres schema erp_inv_serving (UC entries in schema erp_inv_serving),
+#                primary key = primary_key below.
+# Keys are deterministic strings: item_key = '<SRC>|<id>', customer_key = '<SRC>|<id>' | '<SRC>|INTERNAL' | '<SRC>|UNRESOLVED'.
+schemas:
+  bronze: erp_inv_bronze
+  silver: erp_inv_silver
+  gold: erp_inv_gold
+  serving: erp_inv_serving        # UC schema for synced-table entries == Postgres schema name
+  lakebase_app: erpinv_app        # Postgres schema for app-native tables (governed rules, admins, audit)
+
+stock_statuses:   # precedence order (1 = wins); fact column = <lower(status)>_qty
+  - {code: EXPIRED, precedence: 1, column: expired_qty, label: "Expired lot"}
+  - {code: BLOCKED, precedence: 2, column: blocked_qty, label: "Blocked / quarantine / MRB"}
+  - {code: HOLD, precedence: 3, column: hold_qty, label: "Quality hold"}
+  - {code: QUALITY_INSPECTION, precedence: 4, column: quality_inspection_qty, label: "In quality inspection"}
+  - {code: RESTRICTED, precedence: 5, column: restricted_qty, label: "Restricted use"}
+  - {code: RETURNS, precedence: 6, column: returns_qty, label: "Blocked returns"}
+  - {code: IN_TRANSIT, precedence: 7, column: in_transit_qty, label: "Stock in transfer"}
+  - {code: NON_NETTABLE_LOCATION, precedence: 8, column: non_nettable_location_qty, label: "Non-nettable location"}
+  - {code: AVAILABLE, precedence: 9, column: available_qty, label: "Available (unrestricted)"}
+  - {code: WIP_IN_PROCESS, precedence: 10, column: wip_in_process_qty, label: "In process on open orders"}
+
+holding_types: [CUSTOMER_CONSIGNMENT, INTERNAL]
+inventory_categories: [FG, RM, WIP]
+
+tables:
+  # ------------------------------------------------------------------ reference (gold schema, ref_*)
+  ref_source_system:
+    layer: gold
+    serve: true
+    primary_key: [source_system]
+    columns:
+      - {name: source_system, type: STRING}
+      - {name: source_name, type: STRING, desc: "JD Edwards APAC, JD Edwards Americas 9.0, …"}
+      - {name: platform, type: STRING, desc: "JDE_E1 | ORACLE_EBS | SAP_S4"}
+      - {name: release, type: STRING}
+      - {name: region, type: STRING}
+      - {name: qty_decimals, type: INT, desc: "JDE implied quantity decimals (others 0)"}
+      - {name: cost_decimals, type: INT, desc: "JDE implied unit-cost decimals (4); others 0"}
+      - {name: max_carry_forward_days, type: INT}
+      - {name: sort_order, type: INT}
+  ref_item_category_map:
+    layer: gold
+    serve: true
+    primary_key: [source_system, source_attribute, source_value]
+    columns:
+      - {name: source_system, type: STRING}
+      - {name: source_attribute, type: STRING, desc: "IMGLPT | item_type | MTART"}
+      - {name: source_value, type: STRING}
+      - {name: inventory_category, type: STRING, desc: "FG | RM | WIP"}
+      - {name: description, type: STRING}
+  ref_source_status_map:
+    layer: gold
+    serve: true
+    primary_key: [source_system, code_type, source_code]
+    columns:
+      - {name: source_system, type: STRING}
+      - {name: code_type, type: STRING, desc: "JDE_LOT_STATUS | ORA_MATERIAL_STATUS | SAP_STOCK_COLUMN"}
+      - {name: source_code, type: STRING, desc: "e.g. 'Q', 'Quarantine', 'INSME'"}
+      - {name: stock_status, type: STRING}
+      - {name: description, type: STRING}
+  ref_nettable_rule:
+    layer: gold
+    serve: true
+    primary_key: [rule_version, source_system, holding_type, stock_status]
+    desc: "Every approved rule version (history). Authoritative current rules live in Lakebase erpinv_app.nettable_rule."
+    columns:
+      - {name: rule_version, type: INT}
+      - {name: source_system, type: STRING}
+      - {name: holding_type, type: STRING}
+      - {name: stock_status, type: STRING}
+      - {name: is_nettable, type: BOOLEAN}
+      - {name: rationale, type: STRING}
+      - {name: approved_by, type: STRING}
+      - {name: approved_at, type: TIMESTAMP}
+      - {name: effective_from, type: DATE, desc: "first snapshot_date this version applies to"}
+  ref_fx_rate_daily:
+    layer: gold
+    serve: false
+    primary_key: [rate_date, from_currency]
+    columns:
+      - {name: rate_date, type: DATE}
+      - {name: from_currency, type: STRING}
+      - {name: to_currency, type: STRING, desc: "always USD"}
+      - {name: rate, type: "DECIMAL(18,8)"}
+  ref_customer_xref:
+    layer: gold
+    serve: false
+    primary_key: [source_system, source_customer_id]
+    columns:
+      - {name: source_system, type: STRING}
+      - {name: source_customer_id, type: STRING}
+      - {name: global_customer_id, type: STRING}
+      - {name: global_customer_name, type: STRING}
+  ref_item_xref:
+    layer: gold
+    serve: false
+    primary_key: [source_system, source_item_id]
+    columns:
+      - {name: source_system, type: STRING}
+      - {name: source_item_id, type: STRING}
+      - {name: global_item_id, type: STRING}
+
+  # ------------------------------------------------------------------ silver
+  inv_position_daily:
+    layer: silver
+    serve: false
+    partition_by: [snapshot_date]
+    primary_key: [snapshot_date, position_id]
+    desc: "Atomic conformed snapshot: one row per quantity slice (org × location × item × lot × status × customer)"
+    columns:
+      - {name: snapshot_date, type: DATE}
+      - {name: position_id, type: STRING, desc: "sha2 of the natural slice key"}
+      - {name: source_system, type: STRING}
+      - {name: platform, type: STRING}
+      - {name: org_code, type: STRING, desc: "trimmed branch/plant, Oracle organization_code, SAP WERKS"}
+      - {name: location_code, type: STRING, desc: "JDE LILOCN | Oracle subinventory | SAP LGORT | consignment location"}
+      - {name: source_item_id, type: STRING}
+      - {name: item_key, type: STRING}
+      - {name: lot_number, type: STRING, desc: "'' when not lot controlled"}
+      - {name: lot_expiry_date, type: DATE}
+      - {name: holding_type, type: STRING}
+      - {name: source_customer_id, type: STRING, desc: "null for INTERNAL"}
+      - {name: customer_key, type: STRING}
+      - {name: inventory_category, type: STRING}
+      - {name: stock_status, type: STRING}
+      - {name: source_status_code, type: STRING, desc: "raw code that produced the status (lot status, status_code, SAP column)"}
+      - {name: qty, type: "DECIMAL(18,4)", desc: "primary UOM, decoded"}
+      - {name: uom, type: STRING}
+      - {name: unit_cost_local, type: "DECIMAL(18,6)"}
+      - {name: currency_code, type: STRING}
+      - {name: fx_rate_to_usd, type: "DECIMAL(18,8)"}
+      - {name: value_usd, type: "DECIMAL(18,2)"}
+      - {name: effective_extract_date, type: DATE}
+      - {name: is_carried_forward, type: BOOLEAN}
+  dim_org:
+    layer: silver
+    serve: false
+    primary_key: [org_key]
+    columns:
+      - {name: org_key, type: STRING, desc: "'<SRC>|<org_code>'"}
+      - {name: source_system, type: STRING}
+      - {name: org_code, type: STRING}
+      - {name: org_name, type: STRING}
+      - {name: org_type, type: STRING, desc: "PLANT | DC | CONSIGNMENT"}
+      - {name: currency_code, type: STRING}
+      - {name: country, type: STRING}
+
+  # ------------------------------------------------------------------ gold
+  dim_erp_source:
+    layer: gold
+    serve: true
+    primary_key: [source_system]
+    desc: "View over ref_source_system + latest effective extract date"
+    columns:
+      - {name: source_system, type: STRING}
+      - {name: source_name, type: STRING}
+      - {name: platform, type: STRING}
+      - {name: release, type: STRING}
+      - {name: region, type: STRING}
+      - {name: org_count, type: INT}
+      - {name: latest_extract_date, type: DATE}
+      - {name: sort_order, type: INT}
+  dim_item:
+    layer: gold
+    serve: true
+    primary_key: [item_key]
+    columns:
+      - {name: item_key, type: STRING}
+      - {name: source_system, type: STRING}
+      - {name: source_item_id, type: STRING}
+      - {name: item_number, type: STRING, desc: "JDE IMLITM, Oracle segment1, SAP MATNR without zeros"}
+      - {name: item_description, type: STRING}
+      - {name: inventory_category, type: STRING}
+      - {name: source_category_attribute, type: STRING}
+      - {name: source_category_value, type: STRING}
+      - {name: franchise, type: STRING, desc: "Knee | Hip | Extremities | Trauma | Spine | Instruments | Raw materials | Packaging"}
+      - {name: uom, type: STRING}
+      - {name: is_lot_controlled, type: BOOLEAN}
+      - {name: global_item_id, type: STRING}
+  dim_customer:
+    layer: gold
+    serve: true
+    primary_key: [customer_key]
+    columns:
+      - {name: customer_key, type: STRING}
+      - {name: source_system, type: STRING}
+      - {name: source_customer_id, type: STRING}
+      - {name: customer_name, type: STRING}
+      - {name: city, type: STRING}
+      - {name: country, type: STRING}
+      - {name: customer_type, type: STRING, desc: "HOSPITAL | ASC | DISTRIBUTOR | INTERNAL | UNRESOLVED"}
+      - {name: global_customer_id, type: STRING}
+      - {name: global_customer_name, type: STRING}
+  dim_stock_status:
+    layer: gold
+    serve: true
+    primary_key: [stock_status]
+    columns:
+      - {name: stock_status, type: STRING}
+      - {name: precedence, type: INT}
+      - {name: label, type: STRING}
+      - {name: fact_column, type: STRING}
+  dim_date:
+    layer: gold
+    serve: false
+    primary_key: [date]
+    columns:
+      - {name: date, type: DATE}
+      - {name: year, type: INT}
+      - {name: quarter, type: INT}
+      - {name: month, type: INT}
+      - {name: week_of_year, type: INT}
+      - {name: day_of_week, type: INT}
+      - {name: is_month_end, type: BOOLEAN}
+
+  fact_inventory_snapshot_daily:
+    layer: gold
+    serve: true
+    partition_by: [snapshot_date]
+    primary_key: [snapshot_date, source_system, customer_key, item_key, inventory_category]
+    desc: "Daily periodic snapshot at Customer × Item (× ERP × category). Semi-additive over time."
+    columns:
+      - {name: snapshot_date, type: DATE}
+      - {name: source_system, type: STRING}
+      - {name: customer_key, type: STRING}
+      - {name: item_key, type: STRING}
+      - {name: inventory_category, type: STRING}
+      - {name: holding_type, type: STRING}
+      - {name: global_customer_id, type: STRING}
+      - {name: global_item_id, type: STRING}
+      - {name: uom, type: STRING}
+      - {name: on_hand_qty, type: "DECIMAL(18,4)"}
+      - {name: nettable_qty, type: "DECIMAL(18,4)"}
+      - {name: non_nettable_qty, type: "DECIMAL(18,4)"}
+      - {name: available_qty, type: "DECIMAL(18,4)"}
+      - {name: non_nettable_location_qty, type: "DECIMAL(18,4)"}
+      - {name: quality_inspection_qty, type: "DECIMAL(18,4)"}
+      - {name: hold_qty, type: "DECIMAL(18,4)"}
+      - {name: blocked_qty, type: "DECIMAL(18,4)"}
+      - {name: expired_qty, type: "DECIMAL(18,4)"}
+      - {name: restricted_qty, type: "DECIMAL(18,4)"}
+      - {name: returns_qty, type: "DECIMAL(18,4)"}
+      - {name: in_transit_qty, type: "DECIMAL(18,4)"}
+      - {name: wip_in_process_qty, type: "DECIMAL(18,4)"}
+      - {name: expiring_30d_qty, type: "DECIMAL(18,4)"}
+      - {name: on_hand_value_usd, type: "DECIMAL(18,2)"}
+      - {name: nettable_value_usd, type: "DECIMAL(18,2)"}
+      - {name: non_nettable_value_usd, type: "DECIMAL(18,2)"}
+      - {name: lot_count, type: INT}
+      - {name: position_count, type: INT}
+      - {name: rule_version, type: INT}
+      - {name: effective_extract_date, type: DATE}
+      - {name: is_carried_forward, type: BOOLEAN}
+      - {name: run_id, type: STRING}
+      - {name: _loaded_at, type: TIMESTAMP}
+
+  agg_inventory_daily:
+    layer: gold
+    serve: true
+    primary_key: [snapshot_date, source_system, inventory_category, holding_type]
+    desc: "Daily rollup of the fact for trends/KPIs (same measures as the fact minus lot/position counts)"
+    columns:
+      - {name: snapshot_date, type: DATE}
+      - {name: source_system, type: STRING}
+      - {name: inventory_category, type: STRING}
+      - {name: holding_type, type: STRING}
+      - {name: row_count, type: BIGINT}
+      - {name: customer_count, type: BIGINT}
+      - {name: item_count, type: BIGINT}
+      - {name: on_hand_qty, type: "DECIMAL(18,4)"}
+      - {name: nettable_qty, type: "DECIMAL(18,4)"}
+      - {name: non_nettable_qty, type: "DECIMAL(18,4)"}
+      - {name: available_qty, type: "DECIMAL(18,4)"}
+      - {name: non_nettable_location_qty, type: "DECIMAL(18,4)"}
+      - {name: quality_inspection_qty, type: "DECIMAL(18,4)"}
+      - {name: hold_qty, type: "DECIMAL(18,4)"}
+      - {name: blocked_qty, type: "DECIMAL(18,4)"}
+      - {name: expired_qty, type: "DECIMAL(18,4)"}
+      - {name: restricted_qty, type: "DECIMAL(18,4)"}
+      - {name: returns_qty, type: "DECIMAL(18,4)"}
+      - {name: in_transit_qty, type: "DECIMAL(18,4)"}
+      - {name: wip_in_process_qty, type: "DECIMAL(18,4)"}
+      - {name: expiring_30d_qty, type: "DECIMAL(18,4)"}
+      - {name: on_hand_value_usd, type: "DECIMAL(18,2)"}
+      - {name: nettable_value_usd, type: "DECIMAL(18,2)"}
+      - {name: non_nettable_value_usd, type: "DECIMAL(18,2)"}
+      - {name: is_carried_forward, type: BOOLEAN}
+
+  inv_position_latest:
+    layer: gold
+    serve: true
+    primary_key: [position_id]
+    desc: "Latest snapshot_date's atomic positions (lot drill-down + exact rule-impact preview)"
+    columns_from: inv_position_daily
+
+  snapshot_load_audit:
+    layer: gold
+    serve: true
+    primary_key: [snapshot_date, source_system]
+    columns:
+      - {name: snapshot_date, type: DATE}
+      - {name: source_system, type: STRING}
+      - {name: effective_extract_date, type: DATE}
+      - {name: status, type: STRING, desc: "OK | CARRIED_FORWARD | MISSING"}
+      - {name: bronze_rows, type: BIGINT}
+      - {name: position_rows, type: BIGINT}
+      - {name: fact_rows, type: BIGINT}
+      - {name: on_hand_qty, type: "DECIMAL(18,4)"}
+      - {name: nettable_qty, type: "DECIMAL(18,4)"}
+      - {name: on_hand_value_usd, type: "DECIMAL(18,2)"}
+      - {name: rule_version, type: INT}
+      - {name: run_id, type: STRING}
+      - {name: loaded_at, type: TIMESTAMP}
+  dq_check_result:
+    layer: gold
+    serve: true
+    primary_key: [snapshot_date, source_system, check_name]
+    columns:
+      - {name: snapshot_date, type: DATE}
+      - {name: source_system, type: STRING}
+      - {name: check_name, type: STRING}
+      - {name: severity, type: STRING, desc: "FAIL | WARN | INFO"}
+      - {name: status, type: STRING, desc: "PASS | WARN | FAIL"}
+      - {name: observed_value, type: "DECIMAL(18,4)"}
+      - {name: expected_value, type: "DECIMAL(18,4)"}
+      - {name: detail, type: STRING}
+      - {name: run_id, type: STRING}
+  app_settings:
+    layer: gold
+    serve: false
+    primary_key: [key]
+    desc: "Ids recorded by the setup job (job ids, pipeline ids, Lakebase names) for the app's Where-it-runs panel"
+    columns:
+      - {name: key, type: STRING}
+      - {name: value, type: STRING}
+      - {name: updated_at, type: TIMESTAMP}
+
+metric_views:
+  mv_inventory_snapshot:
+    source: fact_inventory_snapshot_daily
+    desc: "Governed inventory measures; quantities are semi-additive over snapshot_date"
+
+# ------------------------------------------------------------------ Lakebase app-native tables (schema erpinv_app)
+lakebase_app_tables:
+  nettable_rule:
+    primary_key: [source_system, holding_type, stock_status]
+    columns:
+      - {name: source_system, type: text}
+      - {name: holding_type, type: text}
+      - {name: stock_status, type: text}
+      - {name: is_nettable, type: boolean}
+      - {name: rationale, type: text}
+      - {name: rule_version, type: integer, desc: "version in which this row last changed"}
+      - {name: updated_by, type: text}
+      - {name: updated_at, type: timestamptz}
+  rule_version:
+    primary_key: [rule_version]
+    columns:
+      - {name: rule_version, type: integer}
+      - {name: approved_by, type: text}
+      - {name: approved_at, type: timestamptz}
+      - {name: request_id, type: bigint, desc: "null for the seeded version 1"}
+      - {name: summary, type: text}
+  rule_change_request:
+    primary_key: [request_id]
+    columns:
+      - {name: request_id, type: bigserial}
+      - {name: source_system, type: text}
+      - {name: holding_type, type: text}
+      - {name: stock_status, type: text}
+      - {name: proposed_is_nettable, type: boolean}
+      - {name: current_is_nettable, type: boolean}
+      - {name: base_rule_version, type: integer, desc: "rule version the proposal was made against (drift ⇒ 409 STALE)"}
+      - {name: reason, type: text}
+      - {name: status, type: text, desc: "PENDING | APPROVED | REJECTED | STALE | WITHDRAWN"}
+      - {name: requested_by, type: text}
+      - {name: requested_at, type: timestamptz}
+      - {name: decided_by, type: text}
+      - {name: decided_at, type: timestamptz}
+      - {name: decision_comment, type: text}
+      - {name: impact_json, type: jsonb, desc: "preview at request time (latest snapshot)"}
+      - {name: resulting_rule_version, type: integer}
+  app_admin:
+    primary_key: [email]
+    columns:
+      - {name: email, type: text}
+      - {name: granted_by, type: text}
+      - {name: granted_at, type: timestamptz}
+      - {name: reason, type: text}
+      - {name: revoked_by, type: text}
+      - {name: revoked_at, type: timestamptz}
+      - {name: revoke_reason, type: text}
+  audit_event:
+    primary_key: [event_id]
+    columns:
+      - {name: event_id, type: bigserial}
+      - {name: event_ts, type: timestamptz}
+      - {name: actor, type: text}
+      - {name: action, type: text, desc: "rule.request | rule.approve | rule.reject | rule.withdraw | rule.stale | admin.grant | admin.revoke | snapshot.refresh"}
+      - {name: target, type: text}
+      - {name: detail, type: jsonb}
